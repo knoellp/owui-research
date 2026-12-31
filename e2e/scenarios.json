@@ -1,0 +1,15 @@
+{
+  "json": [{ "tool": "fetch_url", "arguments": { "url": "http://site.example/small.json" } }],
+  "xml": [{ "tool": "fetch_url", "arguments": { "url": "http://site.example/feed.xml" } }],
+  "html": [{ "tool": "fetch_url", "arguments": { "url": "http://site.example/page.html" } }],
+  "broken": [{ "tool": "fetch_url", "arguments": { "url": "http://site.example/broken" } }],
+  "large": [
+    { "tool": "fetch_url", "arguments": { "url": "http://site.example/large.json" } },
+    { "tool": "fetch_url", "arguments": { "url": "http://site.example/large.json#research-part=2" } },
+    { "tool": "find_in_source", "arguments": { "source_id": "SOURCE_ID", "query": "599" } },
+    { "tool": "read_source", "arguments": { "source_id": "SOURCE_ID", "start": 600 } },
+    { "text": "first answer" },
+    { "tool": "read_source", "arguments": { "source_id": "SOURCE_ID", "start": 1, "end": 1 } },
+    { "text": "second answer" }
+  ]
+}

@@ -27,13 +27,13 @@ cache:
 
 build: cache ## build the binary into bin/
 	$(RUN) -e CGO_ENABLED=0 $(GO_IMAGE) go build -trimpath \
-		-ldflags "-s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT)" -o bin/ ./cmd/...
+		-ldflags "-s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT)" -o bin/ ./cmd/owui-research
 
 test: cache ## unit and integration tests with the race detector
 	$(RUN) $(GO_IMAGE) go test -race ./...
 
 vet: cache ## go vet
-	$(RUN) $(GO_IMAGE) go vet ./...
+	$(RUN) $(GO_IMAGE) go vet -tags e2e ./...
 
 lint: cache ## golangci-lint, including formatting
 	$(RUN) $(LINT_IMAGE) golangci-lint run ./...
@@ -52,8 +52,9 @@ docker: ## build the image
 smoke: ## check the built image with the Compose file (run "make docker" first)
 	./deploy/smoke.sh
 
-e2e: ## end-to-end tests with Open WebUI
-	@echo "e2e tests are not implemented yet" >&2; exit 1
+e2e: cache ## end-to-end tests with Open WebUI (run "make docker" first)
+	$(RUN) -e CGO_ENABLED=0 $(GO_IMAGE) go build -o bin/ ./cmd/fakellm
+	IMAGE=$(IMAGE) GO_IMAGE=$(GO_IMAGE) CACHE=$(CACHE) USER_ID=$(USER_ID) ./deploy/e2e.sh
 
 fuzz: cache ## run every fuzz test for 20 seconds
 	$(RUN) $(GO_IMAGE) go test ./internal/security -run '^$$' -fuzz FuzzParse -fuzztime 20s -fuzzminimizetime 10x

@@ -35,3 +35,4 @@ jobs:
           persist-credentials: false
       - run: make docker
       - run: make smoke
+      - run: make e2e
