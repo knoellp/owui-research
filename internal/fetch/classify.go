@@ -18,46 +18,9 @@ import (
 	"github.com/knoellp/owui-research/internal/core"
 )
 
-// Format is the concrete format of a body.
-type Format string
-
-// Formats. JSON, NDJSON and XML are only reported for well-formed content.
-const (
-	FormatJSON     Format = "json"
-	FormatNDJSON   Format = "ndjson"
-	FormatXML      Format = "xml"
-	FormatHTML     Format = "html"
-	FormatCSV      Format = "csv"
-	FormatTSV      Format = "tsv"
-	FormatMarkdown Format = "markdown"
-	FormatText     Format = "text"
-	FormatPDF      Format = "pdf"
-	FormatOffice   Format = "office"
-	FormatBinary   Format = "binary"
-)
-
-// Kind returns the source kind of the format.
-func (f Format) Kind() core.Kind {
-	switch f {
-	case FormatJSON, FormatNDJSON:
-		return core.KindJSON
-	case FormatXML:
-		return core.KindXML
-	case FormatHTML:
-		return core.KindWeb
-	case FormatCSV, FormatTSV:
-		return core.KindCSV
-	case FormatPDF, FormatOffice:
-		return core.KindDocument
-	case FormatBinary:
-		return core.KindBinary
-	}
-	return core.KindText
-}
-
 // Class describes what a body is.
 type Class struct {
-	Format   Format
+	Format   core.Format
 	Declared string // media type from the header, without parameters
 	Mismatch bool   // the header names a specific format that the content is not
 	Charset  string // original charset of a text format
@@ -101,46 +64,46 @@ func parseMediaType(contentType string) (string, map[string]string) {
 }
 
 // declaredFormat returns "" for types that say nothing specific.
-func declaredFormat(mt string) Format {
+func declaredFormat(mt string) core.Format {
 	switch mt {
 	case "", "text/plain", "application/octet-stream", "binary/octet-stream", "application/unknown":
 		return ""
 	case "application/json", "text/json", "application/x-json":
-		return FormatJSON
+		return core.FormatJSON
 	case "application/x-ndjson", "application/ndjson", "application/jsonl", "application/x-jsonlines", "application/json-seq":
-		return FormatNDJSON
+		return core.FormatNDJSON
 	case "text/html", "application/xhtml+xml":
-		return FormatHTML
+		return core.FormatHTML
 	case "text/xml", "application/xml":
-		return FormatXML
+		return core.FormatXML
 	case "text/csv", "application/csv", "text/x-csv":
-		return FormatCSV
+		return core.FormatCSV
 	case "text/tab-separated-values":
-		return FormatTSV
+		return core.FormatTSV
 	case "text/markdown", "text/x-markdown":
-		return FormatMarkdown
+		return core.FormatMarkdown
 	case "application/pdf", "application/x-pdf":
-		return FormatPDF
+		return core.FormatPDF
 	case "application/msword", "application/vnd.ms-excel", "application/vnd.ms-powerpoint", "application/epub+zip":
-		return FormatOffice
+		return core.FormatOffice
 	}
 	family, _, _ := strings.Cut(mt, "/")
 	switch {
 	case strings.HasSuffix(mt, "+json"):
-		return FormatJSON
+		return core.FormatJSON
 	case strings.HasSuffix(mt, "+xml"):
-		return FormatXML
+		return core.FormatXML
 	case strings.HasPrefix(mt, "application/vnd.openxmlformats-officedocument."),
 		strings.HasPrefix(mt, "application/vnd.oasis.opendocument."):
-		return FormatOffice
+		return core.FormatOffice
 	case family == "image", family == "audio", family == "video", family == "font", mt == "application/zip", mt == "application/gzip":
-		return FormatBinary
+		return core.FormatBinary
 	}
 	return "" // scripts, YAML and unknown types
 }
 
 // textFormat inspects decoded text.
-func textFormat(text []byte, want Format, declared, name string) Format {
+func textFormat(text []byte, want core.Format, declared, name string) core.Format {
 	hint := want
 	if hint == "" {
 		hint = extensionFormat(name)
@@ -152,37 +115,37 @@ func textFormat(text []byte, want Format, declared, name string) Format {
 			if f := markupFormat(t, hint, declared); f != "" {
 				return f
 			}
-		case t[0] == '{' || t[0] == '[' || want == FormatJSON || want == FormatNDJSON:
+		case t[0] == '{' || t[0] == '[' || want == core.FormatJSON || want == core.FormatNDJSON:
 			if json.Valid(t) {
-				if want == FormatNDJSON {
-					return FormatNDJSON // a single record
+				if want == core.FormatNDJSON {
+					return core.FormatNDJSON // a single record
 				}
-				return FormatJSON
+				return core.FormatJSON
 			}
 			if isNDJSON(t) {
-				return FormatNDJSON
+				return core.FormatNDJSON
 			}
 		}
 	}
 	switch hint {
-	case FormatHTML: // fragments without a leading tag
-		if want == FormatHTML {
-			return FormatHTML
+	case core.FormatHTML: // fragments without a leading tag
+		if want == core.FormatHTML {
+			return core.FormatHTML
 		}
-	case FormatCSV, FormatTSV, FormatMarkdown:
+	case core.FormatCSV, core.FormatTSV, core.FormatMarkdown:
 		return hint
 	}
-	return FormatText
+	return core.FormatText
 }
 
-func extensionFormat(name string) Format {
+func extensionFormat(name string) core.Format {
 	switch strings.ToLower(path.Ext(name)) {
 	case ".csv":
-		return FormatCSV
+		return core.FormatCSV
 	case ".tsv", ".tab":
-		return FormatTSV
+		return core.FormatTSV
 	case ".md", ".markdown":
-		return FormatMarkdown
+		return core.FormatMarkdown
 	}
 	return ""
 }
@@ -219,19 +182,19 @@ var htmlTags = map[string]bool{
 
 // markupFormat looks at the document type and the root element. It returns ""
 // if the text is neither HTML nor well-formed XML.
-func markupFormat(t []byte, hint Format, declared string) Format {
+func markupFormat(t []byte, hint core.Format, declared string) core.Format {
 	root := rootName(t)
 	switch {
 	case root == "html" || root == "head" || root == "body":
-		return FormatHTML
-	case hint == FormatHTML && !bytes.HasPrefix(t, []byte("<?xml")):
-		return FormatHTML
-	case hint == FormatMarkdown:
+		return core.FormatHTML
+	case hint == core.FormatHTML && !bytes.HasPrefix(t, []byte("<?xml")):
+		return core.FormatHTML
+	case hint == core.FormatMarkdown:
 		return "" // Markdown files often start with an HTML tag
-	case root != "" && wellFormedXML(t) && (hint == FormatXML || !htmlTags[root]):
-		return FormatXML
+	case root != "" && wellFormedXML(t) && (hint == core.FormatXML || !htmlTags[root]):
+		return core.FormatXML
 	case hint == "" && declared != "text/plain" && htmlTags[root]:
-		return FormatHTML
+		return core.FormatHTML
 	}
 	return ""
 }
@@ -328,19 +291,19 @@ func looksBinary(b []byte) bool {
 	return bytes.HasPrefix(b, []byte("%PDF-")) || control*50 > len(b)
 }
 
-func binaryFormat(b []byte) Format {
+func binaryFormat(b []byte) core.Format {
 	head := b[:min(len(b), sniffSize)]
 	switch {
 	case bytes.HasPrefix(head, []byte("%PDF-")):
-		return FormatPDF
+		return core.FormatPDF
 	case bytes.HasPrefix(head, []byte("PK\x03\x04")):
 		if bytes.Contains(head, []byte("[Content_Types].xml")) || bytes.Contains(head, []byte("mimetypeapplication/")) {
-			return FormatOffice
+			return core.FormatOffice
 		}
 	case bytes.HasPrefix(head, []byte("\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1")): // legacy Office
-		return FormatOffice
+		return core.FormatOffice
 	}
-	return FormatBinary
+	return core.FormatBinary
 }
 
 var xmlEncoding = regexp.MustCompile(`^\s*<\?xml[^>]*?\sencoding\s*=\s*["']([A-Za-z0-9._:-]+)["']`)
@@ -358,7 +321,7 @@ func toUTF8(b []byte, declared, label string) (_ []byte, name string, lossy bool
 	}
 	valid := utf8.Valid(b)
 	if !hasBOM {
-		if declaredFormat(declared) == FormatJSON && valid {
+		if declaredFormat(declared) == core.FormatJSON && valid {
 			label = "utf-8" // JSON has no charset parameter
 		}
 		if enc, _ := charset.Lookup(label); enc == nil {

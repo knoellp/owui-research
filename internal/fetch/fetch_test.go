@@ -82,7 +82,7 @@ func TestGet(t *testing.T) {
 			t.Fatal(err)
 		}
 		want, _, _ := strings.Cut(s.URL+p, "#")
-		if string(resp.Body) != `{"a":1}` || resp.Class.Format != FormatJSON || resp.ETag != `"v1"` || resp.FinalURL != want {
+		if string(resp.Body) != `{"a":1}` || resp.Class.Format != core.FormatJSON || resp.ETag != `"v1"` || resp.FinalURL != want {
 			t.Errorf("%s: %+v", p, resp)
 		}
 	}

@@ -43,6 +43,7 @@ const (
 	CodeUnsupportedType  Code = "unsupported_type"
 	CodeEmptyContent     Code = "empty_content"
 	CodeAccessRestricted Code = "access_restricted"
+	CodeNotFound         Code = "not_found"
 	CodeInternal         Code = "internal"
 )
 

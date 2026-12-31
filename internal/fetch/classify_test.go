@@ -15,60 +15,60 @@ func TestClassify(t *testing.T) {
 	png := "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
 	tests := []struct {
 		name, contentType, file, body string
-		want                          Format
+		want                          core.Format
 		mismatch                      bool
 	}{
-		{"json", "application/json; charset=utf-8", "", `{"a":1}`, FormatJSON, false},
-		{"json suffix", "application/vnd.api+json", "", `[1]`, FormatJSON, false},
-		{"json scalar", "application/json", "", `"x"`, FormatJSON, false},
-		{"json as html", "text/html", "", `{"a":1}`, FormatJSON, true},
-		{"json as text", "text/plain", "", ` [1,2]`, FormatJSON, false},
-		{"json without type", "", "", `{"a":1}`, FormatJSON, false},
-		{"json with broken type", "application/json;;=", "", `{"a":1}`, FormatJSON, false},
-		{"json after a no-break space", "application/json", "", "\u00a0{}", FormatText, true},
-		{"broken json", "application/json", "", `{"a":1`, FormatText, true},
-		{"html error as json", "application/json", "", html, FormatHTML, true},
-		{"log line", "text/plain", "", "[INFO] started", FormatText, false},
-		{"ndjson", "application/x-ndjson", "", "{\"a\":1}\n{\"a\":2}\n", FormatNDJSON, false},
-		{"ndjson, one record", "application/x-ndjson", "", "{\"a\":1}\n", FormatNDJSON, false},
-		{"ndjson undeclared", "", "", "{\"a\":1}\n\n{\"a\":2}", FormatNDJSON, false},
+		{"json", "application/json; charset=utf-8", "", `{"a":1}`, core.FormatJSON, false},
+		{"json suffix", "application/vnd.api+json", "", `[1]`, core.FormatJSON, false},
+		{"json scalar", "application/json", "", `"x"`, core.FormatJSON, false},
+		{"json as html", "text/html", "", `{"a":1}`, core.FormatJSON, true},
+		{"json as text", "text/plain", "", ` [1,2]`, core.FormatJSON, false},
+		{"json without type", "", "", `{"a":1}`, core.FormatJSON, false},
+		{"json with broken type", "application/json;;=", "", `{"a":1}`, core.FormatJSON, false},
+		{"json after a no-break space", "application/json", "", "\u00a0{}", core.FormatText, true},
+		{"broken json", "application/json", "", `{"a":1`, core.FormatText, true},
+		{"html error as json", "application/json", "", html, core.FormatHTML, true},
+		{"log line", "text/plain", "", "[INFO] started", core.FormatText, false},
+		{"ndjson", "application/x-ndjson", "", "{\"a\":1}\n{\"a\":2}\n", core.FormatNDJSON, false},
+		{"ndjson, one record", "application/x-ndjson", "", "{\"a\":1}\n", core.FormatNDJSON, false},
+		{"ndjson undeclared", "", "", "{\"a\":1}\n\n{\"a\":2}", core.FormatNDJSON, false},
 
-		{"xml", "text/xml", "", `<?xml version="1.0"?><r a="1"/>`, FormatXML, false},
-		{"xml with doctype", "text/xml", "", `<?xml version="1.0"?><!DOCTYPE r SYSTEM "http://x/r.dtd"><r>1</r>`, FormatXML, false},
-		{"xml with internal subset", "text/xml", "", `<!DOCTYPE r [<!ELEMENT r ANY>]><r>1</r>`, FormatXML, false},
-		{"xml without type", "", "", `<feed xmlns="http://www.w3.org/2005/Atom"/>`, FormatXML, false},
-		{"xml as html", "text/html", "", `<?xml version="1.0"?><rss version="2.0"/>`, FormatXML, true},
-		{"xml with html-like root", "application/xml", "", `<table><r/></table>`, FormatXML, false},
-		{"broken xml", "text/xml", "", `<r><a></r>`, FormatText, true},
-		{"entity expansion", "text/xml", "", `<!DOCTYPE r [<!ENTITY a "aaaa">]><r>&a;</r>`, FormatText, true},
-		{"deep xml", "text/xml", "", strings.Repeat("<a>", 5000) + strings.Repeat("</a>", 5000), FormatText, true},
-		{"xhtml", "application/xhtml+xml", "", `<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"/>`, FormatHTML, false},
-		{"xhtml as xml", "application/xml", "", `<?xml version="1.0"?><!-- c --><html/>`, FormatHTML, true},
+		{"xml", "text/xml", "", `<?xml version="1.0"?><r a="1"/>`, core.FormatXML, false},
+		{"xml with doctype", "text/xml", "", `<?xml version="1.0"?><!DOCTYPE r SYSTEM "http://x/r.dtd"><r>1</r>`, core.FormatXML, false},
+		{"xml with internal subset", "text/xml", "", `<!DOCTYPE r [<!ELEMENT r ANY>]><r>1</r>`, core.FormatXML, false},
+		{"xml without type", "", "", `<feed xmlns="http://www.w3.org/2005/Atom"/>`, core.FormatXML, false},
+		{"xml as html", "text/html", "", `<?xml version="1.0"?><rss version="2.0"/>`, core.FormatXML, true},
+		{"xml with html-like root", "application/xml", "", `<table><r/></table>`, core.FormatXML, false},
+		{"broken xml", "text/xml", "", `<r><a></r>`, core.FormatText, true},
+		{"entity expansion", "text/xml", "", `<!DOCTYPE r [<!ENTITY a "aaaa">]><r>&a;</r>`, core.FormatText, true},
+		{"deep xml", "text/xml", "", strings.Repeat("<a>", 5000) + strings.Repeat("</a>", 5000), core.FormatText, true},
+		{"xhtml", "application/xhtml+xml", "", `<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"/>`, core.FormatHTML, false},
+		{"xhtml as xml", "application/xml", "", `<?xml version="1.0"?><!-- c --><html/>`, core.FormatHTML, true},
 
-		{"html", "text/html", "", html, FormatHTML, false},
-		{"html fragment", "text/html", "", "Hello <b>you</b>", FormatHTML, false},
-		{"html fragment with tag", "text/html", "", "<p>Hello", FormatHTML, false},
-		{"html without type", "", "", "<div>Hello<br></div>", FormatHTML, false},
-		{"html as text", "text/plain", "", html, FormatHTML, false},
+		{"html", "text/html", "", html, core.FormatHTML, false},
+		{"html fragment", "text/html", "", "Hello <b>you</b>", core.FormatHTML, false},
+		{"html fragment with tag", "text/html", "", "<p>Hello", core.FormatHTML, false},
+		{"html without type", "", "", "<div>Hello<br></div>", core.FormatHTML, false},
+		{"html as text", "text/plain", "", html, core.FormatHTML, false},
 
-		{"csv", "text/csv", "", "a,b\n1,2\n", FormatCSV, false},
-		{"csv by name", "text/plain", "data.CSV", "a,b\n1,2\n", FormatCSV, false},
-		{"tsv by name", "application/octet-stream", "x.tsv", "a\tb\n", FormatTSV, false},
-		{"name loses against content", "text/plain", "x.csv", `{"a":1}`, FormatJSON, false},
-		{"markdown", "text/markdown", "", "# Hi", FormatMarkdown, false},
-		{"markdown with leading tag", "text/plain", "README.md", "<div align=\"center\"></div>\n\n# Hi", FormatMarkdown, false},
-		{"markdown with leading link", "text/plain", "README.md", "[a](b)", FormatMarkdown, false},
-		{"text", "text/plain", "", "hello", FormatText, false},
-		{"text like a signature", "text/plain", "", "BMI is a number", FormatText, false},
-		{"yaml", "application/yaml", "", "a: 1", FormatText, false},
-		{"text as image", "image/png", "", "not found", FormatText, true},
+		{"csv", "text/csv", "", "a,b\n1,2\n", core.FormatCSV, false},
+		{"csv by name", "text/plain", "data.CSV", "a,b\n1,2\n", core.FormatCSV, false},
+		{"tsv by name", "application/octet-stream", "x.tsv", "a\tb\n", core.FormatTSV, false},
+		{"name loses against content", "text/plain", "x.csv", `{"a":1}`, core.FormatJSON, false},
+		{"markdown", "text/markdown", "", "# Hi", core.FormatMarkdown, false},
+		{"markdown with leading tag", "text/plain", "README.md", "<div align=\"center\"></div>\n\n# Hi", core.FormatMarkdown, false},
+		{"markdown with leading link", "text/plain", "README.md", "[a](b)", core.FormatMarkdown, false},
+		{"text", "text/plain", "", "hello", core.FormatText, false},
+		{"text like a signature", "text/plain", "", "BMI is a number", core.FormatText, false},
+		{"yaml", "application/yaml", "", "a: 1", core.FormatText, false},
+		{"text as image", "image/png", "", "not found", core.FormatText, true},
 
-		{"pdf", "application/pdf", "", "%PDF-1.7\n1 0 obj", FormatPDF, false},
-		{"pdf as html", "text/html", "", "%PDF-1.7\n1 0 obj", FormatPDF, true},
-		{"docx", "application/octet-stream", "", "PK\x03\x04\x14\x00\x06\x00[Content_Types].xml", FormatOffice, false},
-		{"zip", "application/zip", "", "PK\x03\x04\x14\x00\x00\x00data.bin", FormatBinary, false},
-		{"image", "image/png", "", png, FormatBinary, false},
-		{"image as text", "text/csv", "", png, FormatBinary, true},
+		{"pdf", "application/pdf", "", "%PDF-1.7\n1 0 obj", core.FormatPDF, false},
+		{"pdf as html", "text/html", "", "%PDF-1.7\n1 0 obj", core.FormatPDF, true},
+		{"docx", "application/octet-stream", "", "PK\x03\x04\x14\x00\x06\x00[Content_Types].xml", core.FormatOffice, false},
+		{"zip", "application/zip", "", "PK\x03\x04\x14\x00\x00\x00data.bin", core.FormatBinary, false},
+		{"image", "image/png", "", png, core.FormatBinary, false},
+		{"image as text", "text/csv", "", png, core.FormatBinary, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -115,9 +115,9 @@ func TestCharsets(t *testing.T) {
 }
 
 func TestKinds(t *testing.T) {
-	for f, want := range map[Format]core.Kind{
-		FormatNDJSON: core.KindJSON, FormatXML: core.KindXML, FormatHTML: core.KindWeb, FormatTSV: core.KindCSV,
-		FormatMarkdown: core.KindText, FormatPDF: core.KindDocument, FormatBinary: core.KindBinary,
+	for f, want := range map[core.Format]core.Kind{
+		core.FormatNDJSON: core.KindJSON, core.FormatXML: core.KindXML, core.FormatHTML: core.KindWeb, core.FormatTSV: core.KindCSV,
+		core.FormatMarkdown: core.KindText, core.FormatPDF: core.KindDocument, core.FormatBinary: core.KindBinary,
 	} {
 		if f.Kind() != want {
 			t.Errorf("%s: %s", f, f.Kind())
@@ -137,16 +137,16 @@ func FuzzClassify(f *testing.F) {
 			t.Fatal("the input was modified")
 		}
 		switch c.Format {
-		case FormatPDF, FormatOffice, FormatBinary:
+		case core.FormatPDF, core.FormatOffice, core.FormatBinary:
 			if !bytes.Equal(out, orig) {
 				t.Fatal("binary content was changed")
 			}
 			return
-		case FormatJSON:
+		case core.FormatJSON:
 			if !json.Valid(out) {
 				t.Fatal("invalid JSON reported as JSON")
 			}
-		case FormatNDJSON:
+		case core.FormatNDJSON:
 			for line := range bytes.Lines(out) {
 				if line = bytes.Trim(line, " \t\r\n"); len(line) > 0 && !json.Valid(line) {
 					t.Fatalf("invalid record %q", line)
