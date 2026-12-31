@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/knoellp/owui-research/internal/core"
+	"github.com/knoellp/owui-research/internal/engine/web"
 	"github.com/knoellp/owui-research/internal/fetch"
 	"github.com/knoellp/owui-research/internal/security"
 	"github.com/knoellp/owui-research/internal/store"
@@ -28,6 +29,7 @@ type Fetcher interface {
 type Engine struct {
 	Guard *security.Guard
 	Fetch Fetcher
+	HTML  *web.Engine
 	Store *store.Store
 	Fresh time.Duration // maximum age for answering from the store
 	Log   *slog.Logger
@@ -82,6 +84,14 @@ func (e *Engine) Open(ctx context.Context, rawURL string, stored bool) (*Documen
 		MediaType: resp.Class.Declared, Mismatch: resp.Class.Mismatch, Lossy: resp.Class.Lossy,
 		ETag: resp.ETag, Owner: core.OwnerPublic,
 	}}
+	if doc.Source.Kind == core.KindWeb {
+		page, problem := e.HTML.Extract(ctx, resp.Body, resp.FinalURL)
+		if problem != nil {
+			problem.HTTPStatus = resp.Status
+			return nil, &Failure{Error: problem}
+		}
+		doc.Body, doc.Source.Title, doc.Source.Format = page.Markdown, page.Title, core.FormatMarkdown
+	}
 	if err := e.Store.Put(&doc.Source, doc.Body); err != nil {
 		e.Log.ErrorContext(ctx, "the content is delivered but not stored", "error", err)
 	}
@@ -90,8 +100,6 @@ func (e *Engine) Open(ctx context.Context, rawURL string, stored bool) (*Documen
 
 func supported(f core.Format) *core.Error {
 	switch f.Kind() {
-	case core.KindWeb:
-		return &core.Error{Code: core.CodeUnsupportedType, Message: "this is a web page, and HTML is not supported yet"}
 	case core.KindDocument:
 		return &core.Error{Code: core.CodeUnsupportedType, Message: "PDF and Office documents are not supported here"}
 	case core.KindBinary:

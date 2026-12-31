@@ -42,7 +42,10 @@ const (
 	CodeTooLarge         Code = "too_large"
 	CodeUnsupportedType  Code = "unsupported_type"
 	CodeEmptyContent     Code = "empty_content"
+	CodeJSRequired       Code = "js_required"
+	CodeLoginRequired    Code = "login_required"
 	CodeAccessRestricted Code = "access_restricted"
+	CodeBackend          Code = "backend_error"
 	CodeNotFound         Code = "not_found"
 	CodeInternal         Code = "internal"
 )

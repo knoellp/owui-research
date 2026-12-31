@@ -192,17 +192,24 @@ func (l *Loader) render(doc *engine.Document, part int) (string, int, *engine.Fa
 	if src.ID != "" {
 		b.WriteString(" source=" + src.ID)
 	}
+	detected := src.Format
+	if src.Kind == core.KindWeb {
+		detected = core.FormatHTML
+	}
 	declared := src.MediaType
 	if !plainMediaType.MatchString(declared) || len(declared) > 100 {
 		declared = ""
 	}
 	switch {
 	case declared == "" || declared == "application/octet-stream":
-		b.WriteString(" type=" + mediaTypes[src.Format])
+		b.WriteString(" type=" + mediaTypes[detected])
 	case src.Mismatch:
-		b.WriteString(" type=" + mediaTypes[src.Format] + " declared=" + declared)
+		b.WriteString(" type=" + mediaTypes[detected] + " declared=" + declared)
 	default:
 		b.WriteString(" type=" + declared)
+	}
+	if src.Kind == core.KindWeb {
+		b.WriteString(" converted=markdown")
 	}
 	fmt.Fprintf(&b, " status=%d chars=%d part=%d/%d", src.HTTPStatus, p.Chars(), part, p.Len())
 	if src.Lossy {

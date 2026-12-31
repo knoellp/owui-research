@@ -11,6 +11,9 @@ External facts this project relies on. Open items must be checked against the pr
 | `govulncheck` 1.1.4 crashes with Go 1.27; 1.11.0 works. | Tested; version from proxy.golang.org | 2026-12-31 |
 | Open WebUI 0.14.3 sends `{"urls": [...]}` in batches of 20 without a timeout, reads `page_content` and `metadata`, and drops the whole batch on any HTTP error. | `retrieval/loaders/external_web.py` at tag v0.14.3 | 2026-12-31 |
 | Go 1.27 has no public zstd package. `github.com/klauspost/compress/zstd` is pure Go under BSD-3-Clause, with xxhash code under MIT. | Go source tree; LICENSE files of v1.21.0 | 2026-12-31 |
+| `github.com/go-shiori/go-readability` is archived. `codeberg.org/readeck/go-readability/v2` continues it: MIT, pure Go, v2.1.3 from September 2026. Chosen for finding the main content. | Repository state and LICENSE file | 2026-12-31 |
+| `github.com/JohannesKaufmann/html-to-markdown/v2` v2.6.0: MIT, pure Go, active in December 2026. Chosen for the conversion. | Repository state and LICENSE file | 2026-12-31 |
+| PubMed article pages answer automated clients with HTTP 203 and a browser check. Articles have to come from the E-utilities. | Live request | 2026-12-31 |
 
 ## Decisions
 
@@ -20,6 +23,7 @@ External facts this project relies on. Open items must be checked against the pr
 | A 3xx status without a usable `Location` is reported as `empty_content`. | There is neither content nor a target. |
 | Credentials in a URL are refused as `invalid_url`. | They would become an `Authorization` header controlled by the model. |
 | `RESEARCH_CACHE_FRESH` limits how old an answer from the store may be. | The lifetime of a source is renewed on every access, so a frequently requested API would otherwise stay outdated for good. |
+| If the article extraction keeps less than half of the text outside links, the cleaned page is used. | Reference pages, lists and forums are not articles, and lost content is worse than some clutter. |
 | With a proxy, a host that cannot be resolved locally is refused. | Otherwise the address check would be skipped. |
 
 ## Open
@@ -30,7 +34,6 @@ External facts this project relies on. Open items must be checked against the pr
 | Models follow the `next:` hint and use `source_id` | Paging of large documents |
 | Open WebUI fills the context headers on every tool call | Tool API |
 | Size of the citation block Open WebUI appends; whether earlier tool results are resent | Output budgets |
-| A maintained readability library for Go | HTML extraction |
 | NCBI field tags, ESummary fields and usage rules | PubMed search |
 | GitHub archive and code-search limits | GitHub support |
 | GitLab, Forgejo and Hugging Face API details | Further hosts |

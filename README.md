@@ -2,7 +2,7 @@
 
 A Go service that gives [Open WebUI](https://github.com/open-webui/open-webui) reliable access to external information: an external web loader, a store for fetched sources, and an OpenAPI tool server.
 
-**Status: early development.** The loader returns JSON, XML, CSV, plain text and feeds. Web pages, documents and the tools are not implemented yet.
+**Status: early development.** The loader returns web pages as Markdown, and JSON, XML, CSV, plain text and feeds unchanged. Documents and the tools are not implemented yet.
 
 ## Run
 
@@ -45,6 +45,8 @@ Content starts with a short header:
 ```
 
 Large content is split into parts of at most `RESEARCH_BUDGET_FETCH_CHARS` characters. Every part of a JSON, XML or CSV document is valid on its own: arrays are cut between items, XML between elements, CSV between rows. If a single value is larger than a part, it is cut by length and the header says so. Add `#research-part=N` to the URL to read part N.
+
+Web pages are converted to Markdown with their title, author, date, links, tables and code. A page that is only a login form, an access check, a cookie dialog or an empty shell for JavaScript is reported as such (`login_required`, `access_restricted`, `js_required`). The service does not try to get around these. For pages that need a browser you can configure a second loader with `RESEARCH_HTML_BACKEND_URL`; it must speak the external web loader protocol of Open WebUI. It is asked when the built-in extraction fails, or always with `RESEARCH_HTML_MODE=backend`. The backend fetches the page itself, so it needs its own protection against private targets.
 
 Fetched content is kept in `RESEARCH_DATA_DIR`. A repeated request is answered from there if the content is younger than `RESEARCH_CACHE_FRESH`; paging always is, so the parts belong together.
 

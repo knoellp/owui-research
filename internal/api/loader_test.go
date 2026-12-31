@@ -16,8 +16,10 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/knoellp/owui-research/internal/config"
 	"github.com/knoellp/owui-research/internal/core"
 	"github.com/knoellp/owui-research/internal/engine"
+	"github.com/knoellp/owui-research/internal/engine/web"
 	"github.com/knoellp/owui-research/internal/fetch"
 	"github.com/knoellp/owui-research/internal/obs"
 	"github.com/knoellp/owui-research/internal/security"
@@ -82,7 +84,7 @@ func upstream(t *testing.T, hits *atomic.Int32) *httptest.Server {
 		case "/slow":
 			<-r.Context().Done()
 		case "/html":
-			_, _ = w.Write([]byte("<!doctype html><p>x"))
+			_, _ = w.Write([]byte("<!doctype html><title>T</title><h1>Head</h1><p>x <a href='/y'>link</a>"))
 		case "/empty":
 		default:
 			http.NotFound(w, r)
@@ -105,7 +107,7 @@ func newLoader(t *testing.T, budget int, logs *bytes.Buffer) *Loader {
 	})
 	return &Loader{
 		Key: testKey, Budget: budget, Concurrency: 4, Deadline: 5 * time.Second, Metrics: obs.NewMetrics(),
-		Engine: &engine.Engine{Guard: guard, Fetch: client, Store: st, Fresh: time.Minute, Log: log}, Log: log,
+		Engine: &engine.Engine{Guard: guard, Fetch: client, HTML: &web.Engine{Mode: config.HTMLBuiltin}, Store: st, Fresh: time.Minute, Log: log}, Log: log,
 	}
 }
 
@@ -265,7 +267,7 @@ func TestErrorsInABatch(t *testing.T) {
 	}
 	want := []string{
 		`{"ok":true}`, "ERROR http_4xx: HTTP 404", "ERROR rate_limited: HTTP 429 from 127.0.0.1, Retry-After 120s. Try again later.",
-		"ERROR timeout:", "ERROR invalid_url:", "ERROR invalid_url:", "ERROR invalid_url:", "ERROR unsupported_type:",
+		"ERROR timeout:", "ERROR invalid_url:", "ERROR invalid_url:", "ERROR invalid_url:", "type=text/html converted=markdown status=200",
 		"ERROR empty_content:", "line two", "line two",
 	}
 	for i, page := range load(t, l, urls...) {

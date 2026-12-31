@@ -18,6 +18,7 @@ import (
 	"github.com/knoellp/owui-research/internal/api"
 	"github.com/knoellp/owui-research/internal/config"
 	"github.com/knoellp/owui-research/internal/engine"
+	"github.com/knoellp/owui-research/internal/engine/web"
 	"github.com/knoellp/owui-research/internal/fetch"
 	"github.com/knoellp/owui-research/internal/obs"
 	"github.com/knoellp/owui-research/internal/security"
@@ -144,9 +145,13 @@ func build(cfg *config.Config, log *slog.Logger) (http.Handler, *store.Store, er
 		Guard: guard, ProxyURL: cfg.EgressProxyURL, Timeout: cfg.FetchTimeout, QueueTimeout: cfg.RequestDeadline,
 		MaxBytes: cfg.MaxDownloadBytes, MaxRedirects: cfg.MaxRedirects, HostRPS: cfg.HostRPS, UserAgent: userAgent,
 	})
+	html := &web.Engine{Mode: cfg.HTMLMode}
+	if cfg.HTMLBackendURL != nil {
+		html.Backend = web.NewBackend(cfg.HTMLBackendURL, cfg.HTMLBackendAPIKey, cfg.MaxDownloadBytes)
+	}
 	loader := &api.Loader{
 		Key:    cfg.LoaderAPIKey,
-		Engine: &engine.Engine{Guard: guard, Fetch: client, Store: st, Fresh: cfg.CacheFresh, Log: log},
+		Engine: &engine.Engine{Guard: guard, Fetch: client, HTML: html, Store: st, Fresh: cfg.CacheFresh, Log: log},
 		Budget: cfg.BudgetFetchChars, Concurrency: cfg.Concurrency, Deadline: cfg.RequestDeadline,
 		Metrics: metrics, FetchLog: &obs.FetchLog{Dir: filepath.Join(cfg.DataDir, "log"), Log: log}, Log: log,
 	}

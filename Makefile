@@ -59,6 +59,7 @@ fuzz: cache ## run every fuzz test for 20 seconds
 	$(RUN) $(GO_IMAGE) go test ./internal/security -run '^$$' -fuzz FuzzParse -fuzztime 20s
 	$(RUN) $(GO_IMAGE) go test ./internal/fetch -run '^$$' -fuzz FuzzClassify -fuzztime 20s
 	$(RUN) $(GO_IMAGE) go test ./internal/shape -run '^$$' -fuzz FuzzSplit -fuzztime 20s
+	$(RUN) $(GO_IMAGE) go test ./internal/engine/web -run '^$$' -fuzz FuzzExtract -fuzztime 20s
 
 tidy: cache ## update go.mod and go.sum
 	$(RUN) $(GO_IMAGE) go mod tidy

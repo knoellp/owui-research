@@ -46,9 +46,9 @@ var Vars = []Var{
 	{Name: "RESEARCH_TTL_PINNED", Default: "168h"},
 
 	// Optional backends and credentials
-	{Name: "RESEARCH_HTML_BACKEND_URL"},
-	{Name: "RESEARCH_HTML_BACKEND_API_KEY", Secret: true},
-	{Name: "RESEARCH_HTML_MODE"},
+	{Name: "RESEARCH_HTML_BACKEND_URL", Implemented: true},
+	{Name: "RESEARCH_HTML_BACKEND_API_KEY", Secret: true, Implemented: true},
+	{Name: "RESEARCH_HTML_MODE", Implemented: true},
 	{Name: "RESEARCH_DOCLING_URL"},
 	{Name: "RESEARCH_DOCLING_API_KEY", Secret: true},
 	{Name: "RESEARCH_NCBI_API_KEY", Secret: true},
