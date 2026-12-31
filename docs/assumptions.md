@@ -15,6 +15,13 @@ External facts this project relies on. Open items must be checked against the pr
 | `github.com/JohannesKaufmann/html-to-markdown/v2` v2.6.0: MIT, pure Go, active in December 2026. Chosen for the conversion. | Repository state and LICENSE file | 2026-12-31 |
 | PubMed article pages answer automated clients with HTTP 203 and a browser check. Articles have to come from the E-utilities. | Live request | 2026-12-31 |
 | Open WebUI builds tool definitions from `operationId`, `description` and the inline request schema of each operation. | `utils/tools.py`, `convert_openapi_to_tool_payload` at tag v0.14.3 | 2026-12-31 |
+| A URL fragment passed to `fetch_url` reaches the external web loader unchanged. | `make e2e` with v0.14.3 | 2026-12-31 |
+| Open WebUI 0.14.3 fills the custom headers with user, chat and model on every tool call, from the first turn on. Temporary chats were not tested: they need an open web socket. | `make e2e`; `utils/headers.py` | 2026-12-31 |
+| Open WebUI 0.14.3 appends about 1,200 characters of citation instructions to each `fetch_url` result (measured with the default template), and none to results of tool servers. | `make e2e` | 2026-12-31 |
+| Open WebUI 0.14.3 sends every earlier tool result again with each model call, in later turns too. | `make e2e` | 2026-12-31 |
+| Open WebUI 0.14.3 requests a URL itself before it calls the loader, and calls the loader only for text types, including `application/json`, `application/xml`, `+json` and `+xml`. It extracts other files on its own. | `retrieval/utils.py`, `get_content_from_url` | 2026-12-31 |
+| A tool server connection without `config.access_grants` is visible to admins only. | `utils/access_control`, `has_connection_access` at tag v0.14.3 | 2026-12-31 |
+| Dokploy 0.32 writes the variables of a Compose service to `.env` next to the Compose file and does not pass them to containers by itself. | Dokploy documentation, "Docker Compose" | 2026-12-31 |
 
 ## Decisions
 
@@ -32,10 +39,7 @@ External facts this project relies on. Open items must be checked against the pr
 
 | Item | Needed for |
 | --- | --- |
-| A URL fragment passed to `fetch_url` reaches the external web loader unchanged | Paging of large documents |
-| Models follow the `next:` hint and use `source_id` | Paging of large documents |
-| Open WebUI fills the context headers on every tool call | Tool API |
-| Size of the citation block Open WebUI appends; whether earlier tool results are resent | Output budgets |
+| Real models follow the `next:` hint and use `source_id` (the end-to-end tests use a script) | Paging of large documents |
 | NCBI field tags, ESummary fields and usage rules | PubMed search |
 | GitHub archive and code-search limits | GitHub support |
 | GitLab, Forgejo and Hugging Face API details | Further hosts |

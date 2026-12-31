@@ -2,24 +2,98 @@
 
 A Go service that gives [Open WebUI](https://github.com/open-webui/open-webui) reliable access to external information: an external web loader, a store for fetched sources, and an OpenAPI tool server.
 
-**Status: early development.** The loader returns web pages as Markdown, and JSON, XML, CSV, plain text and feeds unchanged. The tool API reads and searches fetched sources. Documents and the search tools are not implemented yet.
+Open WebUI's own web loader often hands the model little or nothing: JSON and XML lose their structure, long content is cut in the middle, and failed requests arrive as empty text. This service returns structured data intact, splits long content into parts that stay valid, explains every failure, and lets the model search and read a source instead of loading all of it.
 
-## Run
+- **Loader** for `fetch_url`: web pages as Markdown; JSON, XML, CSV, feeds and text with their structure.
+- **Tools** `read_source` and `find_in_source` for sources that are already fetched.
+- One static binary in one container. No database, no model calls, no telemetry.
 
-Requires Docker with Compose.
+**Status:** early, but usable. Search tools (PubMed, GitHub and others) and documents such as PDF are planned.
 
-```bash
-cp .env.example .env        # then set RESEARCH_LOADER_API_KEY
-docker compose --env-file .env -f deploy/compose.yaml up -d --build
+## Quick start
+
+`compose.yaml`:
+
+```yaml
+services:
+  owui-research:
+    image: ghcr.io/knoellp/owui-research:latest
+    environment:
+      RESEARCH_LOADER_API_KEY: ${RESEARCH_LOADER_API_KEY:?}
+      RESEARCH_TOOLS_API_KEY: ${RESEARCH_TOOLS_API_KEY:?}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes: ["research-data:/data"]
+    networks: [open-webui]
+
+volumes:
+  research-data:
+
+networks:
+  open-webui:
+    external: true
+    name: open-webui_default   # the network of your Open WebUI, see "docker network ls"
 ```
 
-`--env-file .env` is needed because Compose otherwise looks for the file next to `compose.yaml`.
+Create two different keys, then start it:
 
-The service publishes no port. To put it into the Docker network of an existing Open WebUI, set `RESEARCH_DOCKER_NETWORK` to the name of that network and `RESEARCH_DOCKER_NETWORK_EXTERNAL=true`.
+```bash
+printf 'RESEARCH_LOADER_API_KEY=%s\nRESEARCH_TOOLS_API_KEY=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .env
+docker compose up -d
+```
+
+Do not publish the port; only Open WebUI needs to reach the service. To build from source instead, copy `.env.example` to `.env`, edit it, and run `docker compose --env-file .env -f deploy/compose.yaml up -d --build`. For Dokploy see [docs/deploy-dokploy.md](docs/deploy-dokploy.md).
+
+## Set up Open WebUI
+
+Supported is Open WebUI `v0.14.x`. The end-to-end tests run a real v0.14.3 with a scripted model and check what the model receives.
+
+Open WebUI stores most settings in its database. The variables below are defaults for settings that were never saved there; on an existing installation, change them in the admin settings.
+
+### 1. Web loader
+
+| Setting | Variable | Value |
+| --- | --- | --- |
+| Web loader engine | `WEB_LOADER_ENGINE` | `external` |
+| External web loader URL | `EXTERNAL_WEB_LOADER_URL` | `http://owui-research:8080/crawl` |
+| External web loader API key | `EXTERNAL_WEB_LOADER_API_KEY` | your `RESEARCH_LOADER_API_KEY` |
+| Maximum length of fetched content | `WEB_FETCH_MAX_CONTENT_LENGTH` | empty, or well above `RESEARCH_BUDGET_FETCH_CHARS` (default 24000), such as `30000` |
+
+If the last value is too small, Open WebUI cuts the content again and breaks its structure.
+
+`fetch_url` is one of Open WebUI's built-in web search tools. The model gets it when web search is enabled (`ENABLE_WEB_SEARCH=true` and a `WEB_SEARCH_ENGINE`), switched on in the chat, and allowed for the user. Open WebUI requests every URL once itself to learn its type. Only text formats go to the loader; it extracts PDF and Office files on its own.
+
+### 2. Tools
+
+Add an OpenAPI tool server in the admin settings:
+
+| Field | Value |
+| --- | --- |
+| URL | `http://owui-research:8080` |
+| OpenAPI path | `/openapi.json` |
+| Authentication | Bearer, your `RESEARCH_TOOLS_API_KEY` |
+| Headers | `{"X-Research-User": "{{USER_ID}}", "X-Research-Chat": "{{CHAT_ID}}", "X-Research-Model": "{{MODEL_ID}}"}` |
+| Access | the users or groups that may use the tools; without a grant only admins see them |
+
+The same as a variable:
+
+```bash
+TOOL_SERVER_CONNECTIONS='[{"type": "openapi", "url": "http://owui-research:8080", "path": "/openapi.json", "auth_type": "bearer", "key": "YOUR_TOOLS_KEY", "headers": {"X-Research-User": "{{USER_ID}}", "X-Research-Chat": "{{CHAT_ID}}", "X-Research-Model": "{{MODEL_ID}}"}, "config": {"enable": true, "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]}, "info": {"id": "research", "name": "Research", "description": ""}}]'
+```
+
+The headers tell the service who is asking, so that a source belonging to one user stays closed to others.
+
+### 3. Model
+
+Use a model with native function calling (the default in v0.14; `legacy` does not offer `fetch_url`). For a research preset, enable web search, attach the tool server, and switch off built-in tool groups you do not need: every tool description costs tokens on each request.
+
+Open WebUI sends all earlier tool results again with every model call, in later turns too. With a small context window, lower `RESEARCH_BUDGET_FETCH_CHARS`.
 
 ## Configuration
 
-Environment variables only. [`.env.example`](.env.example) lists all of them with their defaults and marks those without effect so far. Invalid values stop the start with a message that names every affected variable.
+Environment variables only; `RESEARCH_LOADER_API_KEY` is the only required one. [`.env.example`](.env.example) lists all of them with their defaults and marks those without effect so far. Invalid values stop the start with a message that names every affected variable.
 
 ## Endpoints
 
@@ -64,6 +138,14 @@ With `RESEARCH_TOOLS_API_KEY` set, the service is also an OpenAPI tool server:
 
 Every result names a `cite_url`. Errors are returned with HTTP 200 as `{"error": {"code": ..., "message": ..., "retryable": ...}}`, because Open WebUI drops the explanation otherwise.
 
+## Security
+
+- Every target is checked when the connection is opened, after redirects too. Private, local and other non-public addresses are refused.
+- Do not set `RESEARCH_ALLOW_PRIVATE_TARGETS` in production. With an outbound proxy, the proxy has to refuse private targets.
+- Fetched content is marked as untrusted, which does not rule out prompt injection.
+
+More in [SECURITY.md](SECURITY.md).
+
 ## Development
 
 All Go commands run in containers; the host needs only Docker and `make`.
@@ -73,8 +155,11 @@ make -j check   # vet, lint, tests with the race detector
 make vuln       # known vulnerabilities
 make docker     # build the image
 make smoke      # check the built image
+make e2e        # end-to-end tests with Open WebUI
 make help       # all targets
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

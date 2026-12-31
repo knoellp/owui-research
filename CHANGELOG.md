@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-31
+
 ### Added
 
 - Service scaffold: configuration from environment variables with `_FILE` support for secrets, structured logging with request ids, `/health`, `/ready` and `/version`, graceful shutdown, `healthcheck` subcommand.
@@ -17,3 +19,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Web pages: main content as Markdown, detection of login, access-check, cookie, error and JavaScript-only pages, optional HTML backend.
 - Tool API with `read_source` and `find_in_source`, enabled by `RESEARCH_TOOLS_API_KEY`.
 - Overview instead of the first part for documents of eight or more parts.
+- End-to-end tests with Open WebUI v0.14.3 and a scripted model.
+- Setup guide, multi-arch release images, and a guide for Dokploy.

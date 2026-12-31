@@ -7,7 +7,11 @@ services:
     image: owui-research:local
     build:
       context: ..
-    env_file: ../.env
+    env_file:
+      - path: ../.env
+        required: false
+      - path: .env # some platforms write the file next to this one
+        required: false
     restart: unless-stopped
     stop_grace_period: 15s
     read_only: true
