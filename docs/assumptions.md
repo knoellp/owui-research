@@ -22,6 +22,9 @@ External facts this project relies on. Open items must be checked against the pr
 | Open WebUI 0.14.3 requests a URL itself before it calls the loader, and calls the loader only for text types, including `application/json`, `application/xml`, `+json` and `+xml`. It extracts other files on its own. | `retrieval/utils.py`, `get_content_from_url` | 2026-12-31 |
 | A tool server connection without `config.access_grants` is visible to admins only. | `utils/access_control`, `has_connection_access` at tag v0.14.3 | 2026-12-31 |
 | Dokploy 0.32 writes the variables of a Compose service to `.env` next to the Compose file and does not pass them to containers by itself. | Dokploy documentation, "Docker Compose" | 2026-12-31 |
+| NCBI E-utilities allow 3 requests per second without key, 10 with a key in the parameter `api_key`. | NCBI Insights, "New API Keys for the E-utilities"; header `X-RateLimit-Limit: 3` | 2026-12-31 |
+| PubMed fields: `[pt]` publication type, `[dp]` date of publication with ranges such as `2000:2010[dp]`, `systematic[sb]` for systematic reviews. | PubMed User Guide | 2026-12-31 |
+| ESearch returns `querytranslation`, `errorlist.phrasesnotfound` for ignored parts, and `ERROR` for unusable searches. ESummary has DOI and PMCID in `articleids` (`doi`, `pmc`), publication types in `pubtype`, notices in `references`. | Live requests | 2026-12-31 |
 
 ## Decisions
 
@@ -33,6 +36,8 @@ External facts this project relies on. Open items must be checked against the pr
 | `RESEARCH_CACHE_FRESH` limits how old an answer from the store may be. | The lifetime of a source is renewed on every access, so a frequently requested API would otherwise stay outdated for good. |
 | If the article extraction keeps less than half of the text outside links, the cleaned page is used. | Reference pages, lists and forums are not articles, and lost content is worse than some clutter. |
 | A document of eight or more parts is answered with an overview unless a part is requested. | The first part of a very large document rarely holds the answer; structure and record counts tell where to look. |
+| Search results may have a `note`, such as search terms that PubMed ignored. | Otherwise a misspelled term silently changes the meaning of the search. |
+| Superscripts are written with `^`. | `10<sup>3</sup>` must not become `103`. |
 | With a proxy, a host that cannot be resolved locally is refused. | Otherwise the address check would be skipped. |
 
 ## Open
@@ -40,7 +45,7 @@ External facts this project relies on. Open items must be checked against the pr
 | Item | Needed for |
 | --- | --- |
 | Real models follow the `next:` hint and use `source_id` (the end-to-end tests use a script) | Paging of large documents |
-| NCBI field tags, ESummary fields and usage rules | PubMed search |
+| NCBI rules for `tool` and `email`: the guideline page refuses automated clients. Both parameters are sent as commonly documented, `email` only if configured. | PubMed search |
 | GitHub archive and code-search limits | GitHub support |
 | GitLab, Forgejo and Hugging Face API details | Further hosts |
 | An official Docker Hub search endpoint | Docker Hub support |

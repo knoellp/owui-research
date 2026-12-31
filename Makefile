@@ -17,7 +17,7 @@ RUN = docker run --rm --user $(USER_ID) -v "$(CURDIR)":/src -w /src -v $(CACHE):
 	-e HOME=/tmp -e GOCACHE=/cache/build -e GOMODCACHE=/cache/mod \
 	-e GOLANGCI_LINT_CACHE=/cache/lint -e GOFLAGS=-buildvcs=false -e GOTOOLCHAIN=local
 
-.PHONY: help build test vet lint fmt vuln fuzz tidy check docker smoke e2e cache
+.PHONY: help build test vet lint fmt vuln fuzz tidy check docker smoke e2e test-live cache
 
 help: ## list the targets
 	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## / { printf "%-8s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -33,7 +33,7 @@ test: cache ## unit and integration tests with the race detector
 	$(RUN) $(GO_IMAGE) go test -race ./...
 
 vet: cache ## go vet
-	$(RUN) $(GO_IMAGE) go vet -tags e2e ./...
+	$(RUN) $(GO_IMAGE) go vet -tags e2e,live ./...
 
 lint: cache ## golangci-lint, including formatting
 	$(RUN) $(LINT_IMAGE) golangci-lint run ./...
@@ -55,6 +55,10 @@ smoke: ## check the built image with the Compose file (run "make docker" first)
 e2e: cache ## end-to-end tests with Open WebUI (run "make docker" first)
 	$(RUN) -e CGO_ENABLED=0 $(GO_IMAGE) go build -o bin/ ./cmd/fakellm
 	IMAGE=$(IMAGE) GO_IMAGE=$(GO_IMAGE) CACHE=$(CACHE) USER_ID=$(USER_ID) ./deploy/e2e.sh
+
+test-live: cache ## tests against the real services (needs network, uses RESEARCH_*_KEY and _TOKEN if set)
+	$(RUN) -e RESEARCH_NCBI_API_KEY -e RESEARCH_GITHUB_TOKEN -e RESEARCH_GITLAB_TOKEN -e RESEARCH_HF_TOKEN -e RESEARCH_OPENALEX_API_KEY \
+		$(GO_IMAGE) go test -tags live -count=1 -run Live -v ./cmd/owui-research
 
 fuzz: cache ## run every fuzz test for 20 seconds
 	$(RUN) $(GO_IMAGE) go test ./internal/security -run '^$$' -fuzz FuzzParse -fuzztime 20s -fuzzminimizetime 10x

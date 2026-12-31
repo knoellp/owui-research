@@ -5,10 +5,11 @@ A Go service that gives [Open WebUI](https://github.com/open-webui/open-webui) r
 Open WebUI's own web loader often hands the model little or nothing: JSON and XML lose their structure, long content is cut in the middle, and failed requests arrive as empty text. This service returns structured data intact, splits long content into parts that stay valid, explains every failure, and lets the model search and read a source instead of loading all of it.
 
 - **Loader** for `fetch_url`: web pages as Markdown; JSON, XML, CSV, feeds and text with their structure.
+- **Search** in PubMed with `search_science`; `fetch_url` opens the hits with abstract, MeSH terms and retraction notices.
 - **Tools** `read_source` and `find_in_source` for sources that are already fetched.
 - One static binary in one container. No database, no model calls, no telemetry.
 
-**Status:** early, but usable. Search tools (PubMed, GitHub and others) and documents such as PDF are planned.
+**Status:** early, but usable. More scholarly sources, code platforms such as GitHub, and documents such as PDF are planned.
 
 ## Quick start
 
@@ -95,6 +96,13 @@ Open WebUI sends all earlier tool results again with every model call, in later 
 
 Environment variables only; `RESEARCH_LOADER_API_KEY` is the only required one. [`.env.example`](.env.example) lists all of them with their defaults and marks those without effect so far. Invalid values stop the start with a message that names every affected variable.
 
+Optional keys and what they unlock:
+
+| Variable | Effect |
+| --- | --- |
+| `RESEARCH_NCBI_API_KEY` | PubMed: 10 instead of 3 requests per second |
+| `RESEARCH_CONTACT_EMAIL` | Sent to APIs that ask for a contact address (NCBI) |
+
 ## Endpoints
 
 | Endpoint | Purpose |
@@ -135,6 +143,7 @@ With `RESEARCH_TOOLS_API_KEY` set, the service is also an OpenAPI tool server:
 | --- | --- |
 | `read_source` | Read exact lines, a section, records or a path of a fetched source |
 | `find_in_source` | Search in a fetched source and get locators for `read_source` |
+| `search_science` | Search PubMed, with filters for type and year; PubMed syntax passes through unchanged |
 
 Every result names a `cite_url`. Errors are returned with HTTP 200 as `{"error": {"code": ..., "message": ..., "retryable": ...}}`, because Open WebUI drops the explanation otherwise.
 
@@ -156,6 +165,7 @@ make vuln       # known vulnerabilities
 make docker     # build the image
 make smoke      # check the built image
 make e2e        # end-to-end tests with Open WebUI
+make test-live  # tests against the real services
 make help       # all targets
 ```
 

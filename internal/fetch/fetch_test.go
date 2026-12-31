@@ -448,3 +448,19 @@ func TestRetryAfter(t *testing.T) {
 		}
 	}
 }
+
+// Some APIs take their key in the URL.
+func TestErrorsDoNotShowTheQuery(t *testing.T) {
+	c := New(options())
+	for _, u := range []string{"http://127.0.0.1:1/?api_key=hunter2", "https://127.0.0.1:1/?api_key=hunter2", "http://no-such-host.invalid/?api_key=hunter2"} {
+		_, err := c.Get(t.Context(), u)
+		if err == nil {
+			t.Fatal("no error")
+		}
+		for e := err; e != nil; e = errors.Unwrap(e) {
+			if strings.Contains(fmt.Sprintf("%v %+v", e, e), "hunter2") {
+				t.Errorf("%s: %v", u, e)
+			}
+		}
+	}
+}

@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `search_science`: PubMed search with filters for publication type and year.
+- PubMed addresses open as articles with abstract, MeSH terms, identifiers and retraction notices.
+- `make test-live` for tests against the real services.
+
 ## [0.1.1] - 2026-12-31
 
 First published release. The tag v0.1.0 exists, but its release build failed and nothing was published.
