@@ -97,6 +97,7 @@ func TestParse(t *testing.T) {
 		{"https://exa%2fmple.org/", "", bad},
 		{"https://[2606:4700::1111%25eth0]/", "", bad},
 		{"https://example.org/" + strings.Repeat("a", maxURLLength), "", bad},
+		{"https://example.org/" + strings.Repeat("ü", maxURLLength/3), "", bad}, // too long once encoded
 
 		{"http://127.0.0.1/", "", blocked},
 		{"http://169.254.169.254/latest/meta-data/", "", blocked},

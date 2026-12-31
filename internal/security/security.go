@@ -119,6 +119,9 @@ func (g *Guard) Parse(raw string) (*url.URL, error) {
 		u.Host = host
 	}
 	u.Fragment, u.RawFragment = "", ""
+	if len(u.String()) > maxURLLength { // percent-encoding made it longer
+		return nil, invalid("the URL is too long")
+	}
 	return u, nil
 }
 
