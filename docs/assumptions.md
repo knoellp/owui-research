@@ -25,6 +25,12 @@ External facts this project relies on. Open items must be checked against the pr
 | NCBI E-utilities allow 3 requests per second without key, 10 with a key in the parameter `api_key`. | NCBI Insights, "New API Keys for the E-utilities"; header `X-RateLimit-Limit: 3` | 2026-12-31 |
 | PubMed fields: `[pt]` publication type, `[dp]` date of publication with ranges such as `2000:2010[dp]`, `systematic[sb]` for systematic reviews. | PubMed User Guide | 2026-12-31 |
 | ESearch returns `querytranslation`, `errorlist.phrasesnotfound` for ignored parts, and `ERROR` for unusable searches. ESummary has DOI and PMCID in `articleids` (`doi`, `pmc`), publication types in `pubtype`, notices in `references`. | Live requests | 2026-12-31 |
+| GitHub: 60 API requests per hour without token (header `X-RateLimit-Limit`), search 10 per minute without and 30 with token. Code search needs a token, covers only the default branch and files below 384 KB. An unknown ref is answered with 422. | GitHub REST documentation and OpenAPI description; live requests | 2026-12-31 |
+| GitHub serves archives at `codeload.github.com/{owner}/{repo}/tar.gz/{sha}`, the target to which the documented tarball endpoint redirects. They do not count against the API quota. | Live requests | 2026-12-31 |
+| GitLab.com limits archives to 5 per minute. Listing projects offers no order by relevance except for the member's own projects. Comments and code search are answered with 401 without token. | GitLab API documentation; live requests | 2026-12-31 |
+| Forgejo has no API for code search. Codeberg answered every anonymous repository search with 429 and a note about high load; opening repositories works. The search is tested only against recorded answers. | `swagger.v1.json` of Codeberg; live requests | 2026-12-31 |
+| Hugging Face: 500 API requests per 5 minutes without token. `/raw/` returns the LFS pointer, not the weights. An unknown repository is answered with 401. | Header `RateLimit-Policy`; live requests | 2026-12-31 |
+| The Docker Hub API reference has endpoints for a repository and its tags, and no public search. | `docs.docker.com/reference/api/hub/latest.yaml` | 2026-12-31 |
 
 ## Decisions
 
@@ -38,6 +44,10 @@ External facts this project relies on. Open items must be checked against the pr
 | A document of eight or more parts is answered with an overview unless a part is requested. | The first part of a very large document rarely holds the answer; structure and record counts tell where to look. |
 | Search results may have a `note`, such as search terms that PubMed ignored. | Otherwise a misspelled term silently changes the meaning of the search. |
 | Superscripts are written with `^`. | `10<sup>3</sup>` must not become `103`. |
+| A repository snapshot is one packed file, not a directory. | Names and links inside an archive cannot do harm, and thousands of small files are avoided. |
+| Private repositories are refused even if a configured token could open them. | Sources are readable for all users of the service. |
+| When an API quota is used up, the web page is fetched instead. | The page is better than an error; without token the quota is small. |
+| Code search on GitLab is answered with a hint to use `find_in_source`. | It needs a token and depends on the instance; the snapshot search works everywhere. |
 | With a proxy, a host that cannot be resolved locally is refused. | Otherwise the address check would be skipped. |
 
 ## Open
@@ -46,9 +56,8 @@ External facts this project relies on. Open items must be checked against the pr
 | --- | --- |
 | Real models follow the `next:` hint and use `source_id` (the end-to-end tests use a script) | Paging of large documents |
 | NCBI rules for `tool` and `email`: the guideline page refuses automated clients. Both parameters are sent as commonly documented, `email` only if configured. | PubMed search |
-| GitHub archive and code-search limits | GitHub support |
-| GitLab, Forgejo and Hugging Face API details | Further hosts |
-| An official Docker Hub search endpoint | Docker Hub support |
+| `robots.txt` of Codeberg excludes `/api/` and `/raw/` for crawlers. The service uses them only for addresses a user asked for. | Maintainer decision |
+| Requests with a GitHub, GitLab or Hugging Face token were tested only against recorded answers. | Use with tokens |
 | Normal users may upload files through the API; a token is present for API-key sessions | `save_source` |
 | Retrieval of a single PMC article as JATS; Europe PMC primary documentation | Full-text articles |
 | A Docling output format with page provenance | Documents |

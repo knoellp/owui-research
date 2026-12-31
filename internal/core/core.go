@@ -23,6 +23,8 @@ const (
 	KindText     Kind = "text"
 	KindDocument Kind = "document"
 	KindArticle  Kind = "article" // scholarly publication as Markdown
+	KindRepo     Kind = "repo"    // overview of a repository; its files are in a snapshot
+	KindHubItem  Kind = "hubitem" // issue, release, model card and the like as Markdown
 	KindBinary   Kind = "binary"  // recognised, but never stored or returned
 )
 

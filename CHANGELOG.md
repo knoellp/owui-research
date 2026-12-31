@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `search_science`: PubMed search with filters for publication type and year.
 - PubMed addresses open as articles with abstract, MeSH terms, identifiers and retraction notices.
+- `search_hub`: search on GitHub, GitLab, Codeberg (or another Forgejo) and Hugging Face.
+- Repositories, files, issues, pull requests, commits, comparisons and releases open through the API of their platform, pinned to a commit. `read_source` and `find_in_source` work on all files of a repository.
+- Hugging Face models, datasets and spaces, and Docker Hub images open with their metadata. Weights are never downloaded.
+- Guide for adding services: `docs/extending.md`.
 - `make test-live` for tests against the real services.
 
 ## [0.1.1] - 2026-12-31

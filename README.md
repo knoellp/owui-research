@@ -6,10 +6,11 @@ Open WebUI's own web loader often hands the model little or nothing: JSON and XM
 
 - **Loader** for `fetch_url`: web pages as Markdown; JSON, XML, CSV, feeds and text with their structure.
 - **Search** in PubMed with `search_science`; `fetch_url` opens the hits with abstract, MeSH terms and retraction notices.
-- **Tools** `read_source` and `find_in_source` for sources that are already fetched.
+- **Code platforms and hubs**: `search_hub` searches GitHub, GitLab, Codeberg and Hugging Face. `fetch_url` opens repositories, files, issues, pull requests, releases, model cards and Docker Hub images.
+- **Tools** `read_source` and `find_in_source` for sources that are already fetched, including all files of a repository.
 - One static binary in one container. No database, no model calls, no telemetry.
 
-**Status:** early, but usable. More scholarly sources, code platforms such as GitHub, and documents such as PDF are planned.
+**Status:** early, but usable. More scholarly sources and documents such as PDF are planned.
 
 ## Quick start
 
@@ -102,6 +103,13 @@ Optional keys and what they unlock:
 | --- | --- |
 | `RESEARCH_NCBI_API_KEY` | PubMed: 10 instead of 3 requests per second |
 | `RESEARCH_CONTACT_EMAIL` | Sent to APIs that ask for a contact address (NCBI) |
+| `RESEARCH_GITHUB_TOKEN` | GitHub: 5000 instead of 60 API requests per hour, and code search |
+| `RESEARCH_GITLAB_TOKEN` | GitLab: comments of issues and merge requests |
+| `RESEARCH_HF_TOKEN` | Hugging Face: higher limits |
+
+Use tokens without access to anything private. The service refuses private repositories even if a token could open them, because fetched sources are readable for all its users.
+
+`RESEARCH_GITLAB_BASE_URL` and `RESEARCH_FORGEJO_BASE_URL` select another public instance instead of gitlab.com and codeberg.org.
 
 ## Endpoints
 
@@ -135,6 +143,12 @@ Fetched content is kept in `RESEARCH_DATA_DIR`. A repeated request is answered f
 
 Documents of eight or more parts are answered with an overview first: structure, number of records, headings and a sample.
 
+### Repositories
+
+A repository address is answered with its description, the files of the directory and the README, always for one exact commit. The header names it: `repo=owner/name@<commit> ref=<branch or tag>`. The first search or file access through the tools downloads a snapshot of that commit, limited by `RESEARCH_SNAPSHOT_MAX_BYTES` and `RESEARCH_SNAPSHOT_MAX_FILES`. Citations are permalinks to the lines of that commit. Nothing from a repository is executed or unpacked into the file system.
+
+If the quota of an API is used up, the ordinary web page is fetched instead.
+
 ### Tools
 
 With `RESEARCH_TOOLS_API_KEY` set, the service is also an OpenAPI tool server:
@@ -144,6 +158,7 @@ With `RESEARCH_TOOLS_API_KEY` set, the service is also an OpenAPI tool server:
 | `read_source` | Read exact lines, a section, records or a path of a fetched source |
 | `find_in_source` | Search in a fetched source and get locators for `read_source` |
 | `search_science` | Search PubMed, with filters for type and year; PubMed syntax passes through unchanged |
+| `search_hub` | Search repositories, code and issues on GitHub, GitLab and Codeberg, or models, datasets and spaces on Hugging Face |
 
 Every result names a `cite_url`. Errors are returned with HTTP 200 as `{"error": {"code": ..., "message": ..., "retryable": ...}}`, because Open WebUI drops the explanation otherwise.
 
@@ -169,7 +184,7 @@ make test-live  # tests against the real services
 make help       # all targets
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md), and [docs/extending.md](docs/extending.md) for adding a service.
 
 ## License
 

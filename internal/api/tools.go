@@ -18,6 +18,7 @@ import (
 
 	"github.com/knoellp/owui-research/internal/config"
 	"github.com/knoellp/owui-research/internal/core"
+	"github.com/knoellp/owui-research/internal/engine/hub"
 	"github.com/knoellp/owui-research/internal/engine/science"
 	"github.com/knoellp/owui-research/internal/obs"
 	"github.com/knoellp/owui-research/internal/reader"
@@ -41,13 +42,21 @@ type Sources interface {
 	Body(src *core.Source) ([]byte, error)
 }
 
+// Repository gives access to all files of a source of kind repo.
+type Repository interface {
+	Read(ctx context.Context, src *core.Source, loc core.Locator, limits reader.Limits) (*core.Slice, error)
+	Find(ctx context.Context, src *core.Source, q core.FindQuery) ([]core.Match, int, error)
+}
+
 // Tools implements the tool API.
 type Tools struct {
 	Key        config.Secret
 	Sources    Sources
 	ReadLimits reader.Limits
-	MaxMatches int                // default of find_in_source
-	Science    []science.Searcher // the first one is the default
+	MaxMatches int                   // default of find_in_source
+	Science    []science.Searcher    // the first one is the default
+	Hub        []hub.Searcher        // the first one is the default
+	Repos      map[string]Repository // by host
 	Deadline   time.Duration
 	Metrics    *obs.Metrics
 	Log        *slog.Logger
@@ -65,6 +74,7 @@ func (t *Tools) tools() map[string]tool {
 		"read_source":    newTool(t.readSource),
 		"find_in_source": newTool(t.findInSource),
 		"search_science": newTool(t.searchScience),
+		"search_hub":     newTool(t.searchHub),
 	}
 }
 
@@ -243,6 +253,14 @@ func (t *Tools) source(who core.Principal, id string) (*core.Source, []byte, err
 	return src, body, nil
 }
 
+// repository returns nil for a source that is not a repository.
+func (t *Tools) repository(src *core.Source) Repository {
+	if src.Kind != core.KindRepo {
+		return nil
+	}
+	return t.Repos[src.IDs["host"]]
+}
+
 type readArgs struct {
 	SourceID string `json:"source_id"`
 	Path     string `json:"path"`
@@ -262,7 +280,7 @@ type readResult struct {
 	Kind    core.Kind    `json:"kind"`
 }
 
-func (t *Tools) readSource(_ context.Context, who core.Principal, a readArgs) (*readResult, error) {
+func (t *Tools) readSource(ctx context.Context, who core.Principal, a readArgs) (*readResult, error) {
 	switch a.Unit {
 	case "", core.UnitLines, core.UnitRecords, core.UnitPages:
 	default:
@@ -272,9 +290,13 @@ func (t *Tools) readSource(_ context.Context, who core.Principal, a readArgs) (*
 	if err != nil {
 		return nil, err
 	}
-	s, err := reader.Read(src, body, core.Locator{
-		Path: a.Path, Section: a.Section, Unit: a.Unit, Start: int(a.Start), End: int(a.End),
-	}, t.ReadLimits)
+	loc := core.Locator{Path: a.Path, Section: a.Section, Unit: a.Unit, Start: int(a.Start), End: int(a.End)}
+	var s *core.Slice
+	if repo := t.repository(src); repo != nil && a.Path != "" {
+		s, err = repo.Read(ctx, src, loc, t.ReadLimits)
+	} else {
+		s, err = reader.Read(src, body, loc, t.ReadLimits)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -307,7 +329,7 @@ type findResult struct {
 	Kind    core.Kind   `json:"kind"`
 }
 
-func (t *Tools) findInSource(_ context.Context, who core.Principal, a findArgs) (*findResult, error) {
+func (t *Tools) findInSource(ctx context.Context, who core.Principal, a findArgs) (*findResult, error) {
 	if strings.TrimSpace(a.Query) == "" {
 		return nil, core.Invalid("query is required")
 	}
@@ -333,7 +355,13 @@ func (t *Tools) findInSource(_ context.Context, who core.Principal, a findArgs) 
 	if err != nil {
 		return nil, err
 	}
-	matches, total, err := reader.Find(src, body, q)
+	var matches []core.Match
+	total := 0
+	if repo := t.repository(src); repo != nil {
+		matches, total, err = repo.Find(ctx, src, q)
+	} else {
+		matches, total, err = reader.Find(src, body, q)
+	}
 	if err != nil {
 		return nil, err
 	}

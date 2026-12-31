@@ -24,10 +24,14 @@ type fakeFetcher struct {
 	calls int
 }
 
-func (f *fakeFetcher) Get(_ context.Context, url string) (*fetch.Response, error) {
+func (f *fakeFetcher) Get(ctx context.Context, url string) (*fetch.Response, error) {
+	return f.Request(ctx, fetch.Request{URL: url})
+}
+
+func (f *fakeFetcher) Request(_ context.Context, req fetch.Request) (*fetch.Response, error) {
 	s := f.steps[min(f.calls, len(f.steps)-1)]
 	f.calls++
-	r := &fetch.Response{FinalURL: url, Status: 200, FetchedAt: time.Now(), Body: []byte(s.body), Class: fetch.Class{Format: core.FormatText}}
+	r := &fetch.Response{FinalURL: req.URL, Status: 200, FetchedAt: time.Now(), Body: []byte(s.body), Class: fetch.Class{Format: core.FormatText}}
 	if s.err != nil {
 		return r, s.err
 	}

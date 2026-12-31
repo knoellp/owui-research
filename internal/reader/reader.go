@@ -89,8 +89,15 @@ func Read(src *core.Source, body []byte, loc core.Locator, limits Limits) (*core
 	if err != nil {
 		return nil, err
 	}
-	out.CiteURL = src.CiteURL
+	out.CiteURL = citeURL(src, out.Locator)
 	return out, nil
+}
+
+func citeURL(src *core.Source, loc core.Locator) string {
+	if src.LineAnchor == "" || loc.Unit != core.UnitLines {
+		return src.CiteURL
+	}
+	return src.CiteURL + fmt.Sprintf(src.LineAnchor, loc.Start, loc.End)
 }
 
 // Find returns the first matches and the number of all matches.
@@ -98,7 +105,7 @@ func Find(src *core.Source, body []byte, q core.FindQuery) ([]core.Match, int, e
 	if q.PathGlob != "" {
 		return nil, 0, core.Invalid("path_glob only works for repositories")
 	}
-	c := &collector{max: q.Max, cite: src.CiteURL}
+	c := &collector{max: q.Max, src: src}
 	switch src.Format {
 	case core.FormatJSON:
 		findJSON(body, q, c)
@@ -118,7 +125,7 @@ func Find(src *core.Source, body []byte, q core.FindQuery) ([]core.Match, int, e
 
 type collector struct {
 	max, total int
-	cite       string
+	src        *core.Source
 	matches    []core.Match
 }
 
@@ -127,7 +134,7 @@ func (c *collector) full() bool { return len(c.matches) >= c.max }
 func (c *collector) add(m core.Match) {
 	c.total++
 	if !c.full() {
-		m.CiteURL = c.cite
+		m.CiteURL = citeURL(c.src, m.Locator)
 		c.matches = append(c.matches, m)
 	}
 }

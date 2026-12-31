@@ -3,6 +3,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/url"
@@ -35,6 +36,16 @@ type Opener interface {
 	// the general fields of the source.
 	Open(ctx context.Context, address string) (*Document, error)
 }
+
+// Requester is a Fetcher that can send headers.
+type Requester interface {
+	Fetcher
+	Request(ctx context.Context, req fetch.Request) (*fetch.Response, error)
+}
+
+// ErrGeneric is returned by an Opener that is not responsible after all. The
+// engine then fetches the address like any other page.
+var ErrGeneric = errors.New("not a known kind of page")
 
 // Engine opens URLs.
 type Engine struct {
@@ -81,7 +92,14 @@ func (e *Engine) Open(ctx context.Context, rawURL string, stored bool) (*Documen
 		}
 	}
 	if opener != nil {
-		return e.openWith(ctx, opener, key)
+		doc, err := opener.Open(ctx, key)
+		if err == nil {
+			e.complete(ctx, doc, key)
+			return doc, nil
+		}
+		if !errors.Is(err, ErrGeneric) {
+			return nil, &Failure{Error: core.AsError(err)}
+		}
 	}
 
 	resp, err := e.Fetch.Get(ctx, key)
@@ -118,11 +136,8 @@ func (e *Engine) Open(ctx context.Context, rawURL string, stored bool) (*Documen
 	return doc, nil
 }
 
-func (e *Engine) openWith(ctx context.Context, o Opener, address string) (*Document, *Failure) {
-	doc, err := o.Open(ctx, address)
-	if err != nil {
-		return nil, &Failure{Error: core.AsError(err)}
-	}
+// complete fills in the general fields of a source from an Opener.
+func (e *Engine) complete(ctx context.Context, doc *Document, address string) {
 	src := &doc.Source
 	src.OriginURL, src.FetchedAt, src.HTTPStatus, src.Owner = address, time.Now().UTC(), 200, core.OwnerPublic
 	if src.FinalURL == "" {
@@ -132,7 +147,6 @@ func (e *Engine) openWith(ctx context.Context, o Opener, address string) (*Docum
 		src.CiteURL = address
 	}
 	e.store(ctx, doc)
-	return doc, nil
 }
 
 func (e *Engine) store(ctx context.Context, doc *Document) {
@@ -151,14 +165,18 @@ func supported(f core.Format) *core.Error {
 	return nil
 }
 
-// Retry returns a Fetcher that tries again at most once. It is the only place
+// Retry returns a Requester that tries again at most once. It is the only place
 // that retries.
-func Retry(f Fetcher) Fetcher { return retrier{f} }
+func Retry(r Requester) Requester { return retrier{r} }
 
-type retrier struct{ next Fetcher }
+type retrier struct{ next Requester }
 
 func (r retrier) Get(ctx context.Context, url string) (*fetch.Response, error) {
-	resp, err := r.next.Get(ctx, url)
+	return r.Request(ctx, fetch.Request{URL: url})
+}
+
+func (r retrier) Request(ctx context.Context, req fetch.Request) (*fetch.Response, error) {
+	resp, err := r.next.Request(ctx, req)
 	if err == nil {
 		return resp, nil
 	}
@@ -183,7 +201,7 @@ func (r retrier) Get(ctx context.Context, url string) (*fetch.Response, error) {
 		return resp, err
 	case <-timer.C:
 	}
-	resp, err = r.next.Get(ctx, url)
+	resp, err = r.next.Request(ctx, req)
 	if err != nil {
 		again := *core.AsError(err)
 		again.Message = fmt.Sprintf("%s, retried once", again.Message)

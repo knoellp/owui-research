@@ -23,7 +23,10 @@ type Source struct {
 	SHA256     string    `json:"sha256"`
 	SizeBytes  int64     `json:"size_bytes"`
 	Pinned     bool      `json:"pinned,omitempty"` // content at a fixed version
-	Owner      string    `json:"owner"`
+	// LineAnchor is a format for the fragment that marks a range of lines at
+	// CiteURL, such as "#L%d-L%d".
+	LineAnchor string `json:"line_anchor,omitempty"`
+	Owner      string `json:"owner"`
 	// IDs holds identifiers such as doi, pmid, repo or commit.
 	IDs map[string]string `json:"ids,omitempty"`
 }

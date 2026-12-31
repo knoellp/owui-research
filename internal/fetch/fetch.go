@@ -59,6 +59,7 @@ type Client struct {
 type Response struct {
 	FinalURL    string // after redirects, without fragment
 	Status      int
+	Header      http.Header
 	ContentType string // as sent
 	ETag        string
 	FetchedAt   time.Time
@@ -97,11 +98,23 @@ func New(o Options) *Client {
 	}
 }
 
-// Get fetches a URL. Errors are always *core.Error. For an error status both
+// Request is a URL with additional headers. They are sent to the host of the
+// URL only, and never over an insecure connection after a redirect.
+type Request struct {
+	URL    string
+	Header http.Header
+}
+
+// Get fetches a URL without additional headers.
+func (c *Client) Get(ctx context.Context, rawURL string) (*Response, error) {
+	return c.Request(ctx, Request{URL: rawURL})
+}
+
+// Request fetches a URL. Errors are always *core.Error. For an error status both
 // results are set, because the body often explains the error. Concurrent calls
 // for the same URL share one fetch, which goes on when a single caller leaves.
-func (c *Client) Get(ctx context.Context, rawURL string) (*Response, error) {
-	u, err := c.o.Guard.Parse(rawURL)
+func (c *Client) Request(ctx context.Context, req Request) (*Response, error) {
+	u, err := c.o.Guard.Parse(req.URL)
 	if err != nil {
 		return nil, core.AsError(err)
 	}
@@ -109,7 +122,10 @@ func (c *Client) Get(ctx context.Context, rawURL string) (*Response, error) {
 		resp *Response
 		err  error
 	}
-	ch := c.flight.DoChan(u.String(), func() (v any, _ error) {
+	var key strings.Builder
+	key.WriteString(u.String() + "\n")
+	_ = req.Header.Write(&key)
+	ch := c.flight.DoChan(key.String(), func() (v any, _ error) {
 		var r result
 		defer func() {
 			if p := recover(); p != nil { // singleflight would end the process
@@ -117,7 +133,7 @@ func (c *Client) Get(ctx context.Context, rawURL string) (*Response, error) {
 			}
 			v = r
 		}()
-		r.resp, r.err = c.fetch(context.WithoutCancel(ctx), u)
+		r.resp, r.err = c.fetch(context.WithoutCancel(ctx), u, req.Header)
 		return r, nil
 	})
 	select {
@@ -132,50 +148,100 @@ func (c *Client) Get(ctx context.Context, rawURL string) (*Response, error) {
 	}
 }
 
-func (c *Client) fetch(ctx context.Context, u *url.URL) (*Response, error) {
-	queueCtx, cancel := context.WithTimeout(ctx, c.o.QueueTimeout)
-	defer cancel()
-	if err := c.hosts.wait(queueCtx, u.Hostname()); err != nil {
+func (c *Client) fetch(ctx context.Context, u *url.URL, header http.Header) (*Response, error) {
+	u, resp, cancel, err := c.open(ctx, u, header, c.o.Timeout)
+	if err != nil {
 		return nil, err
 	}
-	ctx, cancel = context.WithTimeout(ctx, c.o.Timeout)
 	defer cancel()
+	defer func() { _ = resp.Body.Close() }()
+	return c.read(u, resp)
+}
+
+// Stream passes the body of a successful response to f, for content that is
+// too large for memory. More than limit bytes are an error.
+func (c *Client) Stream(ctx context.Context, req Request, timeout time.Duration, limit int64, f func(io.Reader) error) error {
+	u, err := c.o.Guard.Parse(req.URL)
+	if err != nil {
+		return core.AsError(err)
+	}
+	header := req.Header.Clone()
+	if header == nil {
+		header = http.Header{}
+	}
+	header.Set("Accept-Encoding", "identity")
+	u, resp, cancel, err := c.open(ctx, u, header, timeout)
+	if err != nil {
+		return core.AsError(err)
+	}
+	defer cancel()
+	defer func() { _ = resp.Body.Close() }()
+	if err := statusError(u.Hostname(), resp); err != nil {
+		return err
+	}
+	err = f(&cappedReader{r: resp.Body, left: limit, err: &core.Error{
+		Code: core.CodeTooLarge, HTTPStatus: resp.StatusCode, Message: fmt.Sprintf("the response is larger than %d bytes", limit),
+	}})
+	if err != nil {
+		return transferError(err, "the response ended early or is damaged")
+	}
+	return nil
+}
+
+// open follows redirects to the final response. The caller calls cancel after
+// reading the body.
+func (c *Client) open(ctx context.Context, u *url.URL, header http.Header, timeout time.Duration) (
+	final *url.URL, _ *http.Response, cancel context.CancelFunc, err error,
+) {
+	queueCtx, cancelQueue := context.WithTimeout(ctx, c.o.QueueTimeout)
+	defer cancelQueue()
+	if err := c.hosts.wait(queueCtx, u.Hostname()); err != nil {
+		return nil, nil, nil, err
+	}
+	ctx, stop := context.WithTimeout(ctx, timeout)
+	defer func() {
+		if err != nil {
+			stop()
+		}
+	}()
 
 	for hop := 0; ; hop++ {
 		if err := c.o.Guard.Resolve(ctx, u); err != nil {
-			return nil, err
+			return nil, nil, nil, err
 		}
-		resp, err := c.do(ctx, u)
+		resp, err := c.do(ctx, u, header)
 		if err != nil {
-			return nil, err
+			return nil, nil, nil, err
 		}
 		next, err := c.redirect(u, resp)
 		if next == nil && err == nil {
-			defer func() { _ = resp.Body.Close() }()
-			return c.read(u, resp)
+			return u, resp, stop, nil
 		}
 		// Reading a short body lets the connection be reused.
 		_, _ = io.CopyN(io.Discard, resp.Body, redirectBodySize)
 		_ = resp.Body.Close()
 		if err != nil {
-			return nil, err
+			return nil, nil, nil, err
 		}
 		if hop >= c.o.MaxRedirects {
-			return nil, &core.Error{
+			return nil, nil, nil, &core.Error{
 				Code: core.CodeAccessRestricted, HTTPStatus: resp.StatusCode,
 				Message: fmt.Sprintf("more than %d redirects; the site may require cookies or a login", c.o.MaxRedirects),
 			}
 		}
 		if next.Hostname() != u.Hostname() {
 			if err := c.hosts.wait(ctx, next.Hostname()); err != nil {
-				return nil, err
+				return nil, nil, nil, err
 			}
+		}
+		if next.Host != u.Host || next.Scheme != "https" {
+			header = nil
 		}
 		u = next
 	}
 }
 
-func (c *Client) do(ctx context.Context, u *url.URL) (*http.Response, error) {
+func (c *Client) do(ctx context.Context, u *url.URL, header http.Header) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return nil, err
@@ -183,6 +249,9 @@ func (c *Client) do(ctx context.Context, u *url.URL) (*http.Response, error) {
 	req.Header.Set("User-Agent", c.o.UserAgent)
 	req.Header.Set("Accept", "*/*")
 	req.Header.Set("Accept-Encoding", "gzip")
+	for name, values := range header {
+		req.Header[http.CanonicalHeaderKey(name)] = values
+	}
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return nil, transferError(err, "no valid HTTP response from "+u.Hostname())
@@ -228,6 +297,7 @@ func (c *Client) read(u *url.URL, resp *http.Response) (*Response, error) {
 	out := &Response{
 		FinalURL:    u.String(),
 		Status:      resp.StatusCode,
+		Header:      resp.Header,
 		ContentType: resp.Header.Get("Content-Type"),
 		ETag:        resp.Header.Get("ETag"),
 		FetchedAt:   time.Now().UTC(),
@@ -261,7 +331,7 @@ func statusError(host string, resp *http.Response) error {
 	switch {
 	case s >= 200 && s < 300:
 		return nil
-	case s == http.StatusTooManyRequests:
+	case s == http.StatusTooManyRequests, s == http.StatusForbidden && resp.Header.Get("X-RateLimit-Remaining") == "0":
 		e.Code = core.CodeRateLimited
 	case s >= 500:
 		e.Code = core.CodeUpstream5xx
@@ -272,6 +342,14 @@ func statusError(host string, resp *http.Response) error {
 		e.Message += " without a usable redirect target"
 	}
 	e.RetryAfter = retryAfter(resp.Header.Get("Retry-After"), time.Now())
+	if e.Code == core.CodeRateLimited && e.RetryAfter == 0 {
+		// GitHub names the end of the period as Unix time.
+		if n, err := strconv.ParseInt(resp.Header.Get("X-RateLimit-Reset"), 10, 64); err == nil {
+			if d := time.Until(time.Unix(n, 0)); d > 0 && d < 24*time.Hour {
+				e.RetryAfter = d.Round(time.Second)
+			}
+		}
+	}
 	return e
 }
 

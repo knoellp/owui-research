@@ -183,14 +183,14 @@ func TestHTMLMode(t *testing.T) {
 func TestNotices(t *testing.T) {
 	c := mustLoad(t,
 		"RESEARCH_TYPO=hunter2",
-		"RESEARCH_GITHUB_TOKEN=hunter2",
+		"RESEARCH_OPENALEX_API_KEY=hunter2",
 		"RESEARCH_ALLOW_PRIVATE_TARGETS=true",
 		"RESEARCH_DOCKER_NETWORK=owui",
 	)
 	all := strings.Join(c.Notices, "\n")
 	for _, want := range []string{
 		"tool API disabled", "save_source disabled", "RESEARCH_ALLOW_PRIVATE_TARGETS",
-		"unknown variables ignored: RESEARCH_TYPO", "RESEARCH_GITHUB_TOKEN",
+		"unknown variables ignored: RESEARCH_TYPO", "RESEARCH_OPENALEX_API_KEY",
 	} {
 		if !strings.Contains(all, want) {
 			t.Errorf("missing notice %q in:\n%s", want, all)

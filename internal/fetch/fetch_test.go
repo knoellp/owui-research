@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -462,5 +463,57 @@ func TestErrorsDoNotShowTheQuery(t *testing.T) {
 				t.Errorf("%s: %v", u, e)
 			}
 		}
+	}
+}
+
+func TestHeadersStayWithTheirHost(t *testing.T) {
+	var got atomic.Value
+	other := server(t, func(w http.ResponseWriter, r *http.Request) {
+		got.Store(r.Header.Get("Authorization"))
+		_, _ = io.WriteString(w, "other")
+	})
+	first := server(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer hunter2" {
+			t.Error("the header did not arrive")
+		}
+		http.Redirect(w, r, other.URL, http.StatusFound)
+	})
+	c := New(options())
+	req := Request{URL: first.URL, Header: http.Header{"Authorization": {"Bearer hunter2"}}}
+	if _, err := c.Request(t.Context(), req); err != nil || got.Load() != "" {
+		t.Errorf("%v, the other host received %q", err, got.Load())
+	}
+	got.Store("x")
+	if err := c.Stream(t.Context(), req, time.Second, 100, func(r io.Reader) error { _, err := io.Copy(io.Discard, r); return err }); err != nil || got.Load() != "" {
+		t.Errorf("%v, the other host received %q", err, got.Load())
+	}
+}
+
+func TestStream(t *testing.T) {
+	s := server(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/missing" {
+			w.WriteHeader(404)
+		}
+		_, _ = io.WriteString(w, strings.Repeat("x", 1000))
+	})
+	c := New(options())
+	n := int64(0)
+	read := func(r io.Reader) (err error) { n, err = io.Copy(io.Discard, r); return err }
+	if err := c.Stream(t.Context(), Request{URL: s.URL}, time.Second, 1000, read); err != nil || n != 1000 {
+		t.Errorf("%d %v", n, err)
+	}
+	wantCode(t, c.Stream(t.Context(), Request{URL: s.URL}, time.Second, 999, read), core.CodeTooLarge)
+	wantCode(t, c.Stream(t.Context(), Request{URL: s.URL + "/missing"}, time.Second, 999, read), core.CodeHTTP4xx)
+}
+
+func TestExhaustedQuota(t *testing.T) {
+	s := server(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("X-RateLimit-Remaining", "0")
+		w.Header().Set("X-RateLimit-Reset", strconv.FormatInt(time.Now().Add(time.Hour).Unix(), 10))
+		w.WriteHeader(403)
+	})
+	_, err := New(options()).Get(t.Context(), s.URL)
+	if e := errorWithCode(t, err, core.CodeRateLimited); e.RetryAfter < 59*time.Minute || e.RetryAfter > time.Hour {
+		t.Errorf("%v", e.RetryAfter)
 	}
 }

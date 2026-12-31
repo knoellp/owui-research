@@ -143,6 +143,50 @@
           }
         }
       }
+    },
+    "/tools/search_hub": {
+      "post": {
+        "operationId": "search_hub",
+        "summary": "Search code platforms and model hubs",
+        "description": "Search GitHub, GitLab, Codeberg or Hugging Face. Returns names and metadata, not content. Open a hit with fetch_url(open_url); for a repository this also makes all its files available to find_in_source and read_source.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["query"],
+                "properties": {
+                  "query": { "type": "string", "description": "Search terms; on GitHub also its qualifiers, such as language:go stars:>100" },
+                  "host": { "type": "string", "enum": ["github", "gitlab", "codeberg", "huggingface", "dockerhub"], "description": "Default github. dockerhub can only be opened, not searched." },
+                  "kind": { "type": "string", "enum": ["repositories", "code", "issues", "models", "datasets", "spaces", "images"], "description": "Code platforms: repositories (default), code, issues. huggingface: models (default), datasets, spaces." },
+                  "repo": { "type": "string", "description": "Limit code or issues to one repository: owner/name" },
+                  "sort": { "type": "string", "enum": ["relevance", "popularity", "updated"], "description": "Default relevance" },
+                  "page": { "type": "integer", "minimum": 1, "description": "Page of the results, from 1" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The hits, or an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": { "type": "integer" },
+                    "note": { "type": "string" },
+                    "hits": { "type": "array", "items": { "type": "object" } },
+                    "error": { "type": "object" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

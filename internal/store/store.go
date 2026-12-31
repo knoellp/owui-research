@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -29,6 +30,7 @@ import (
 const (
 	metaFile = "meta.json"
 	bodyFile = "body.zst"
+	packFile = "pack"
 	// touchInterval limits how often an access is written to disk.
 	touchInterval = time.Minute
 )
@@ -150,7 +152,9 @@ func readEntry(dir string) (*entry, error) {
 		return nil, err
 	}
 	if _, err := os.Stat(filepath.Join(dir, bodyFile)); err != nil {
-		return nil, err
+		if _, err := os.Stat(filepath.Join(dir, packFile)); err != nil {
+			return nil, err
+		}
 	}
 	e.accessed, e.touched = meta.ModTime(), meta.ModTime()
 	e.size, err = dirSize(dir)
@@ -188,23 +192,43 @@ func (s *Store) Put(src *core.Source, body []byte) error {
 	sum := sha256.Sum256(body)
 	src.SHA256 = hex.EncodeToString(sum[:])
 	src.SizeBytes = int64(len(body))
+	return s.write(src, body, bodyFile, func(w io.Writer) error {
+		_, err := w.Write(s.enc.EncodeAll(body, nil))
+		return err
+	})
+}
+
+// PutPack stores content that is too large for memory as a file whose format
+// only the caller knows. It sets the ID of src.
+func (s *Store) PutPack(src *core.Source, write func(io.Writer) error) error {
+	return s.write(src, nil, packFile, write)
+}
+
+// OpenPack opens the file of a source from PutPack.
+func (s *Store) OpenPack(src *core.Source) (*os.File, error) {
+	if !validID.MatchString(src.ID) {
+		return nil, ErrNotFound
+	}
+	f, err := os.Open(filepath.Join(s.path(src.ID), packFile))
+	if err != nil {
+		return nil, ErrNotFound
+	}
+	return f, nil
+}
+
+func (s *Store) write(src *core.Source, body []byte, name string, content func(io.Writer) error) error {
 	src.ID = "src_" + strings.ToLower(rand.Text()[:26])
-	if err := s.write(src, body); err != nil {
+	if err := s.writeFiles(src, body, name, content); err != nil {
 		src.ID = ""
 		return fmt.Errorf("store source: %w", err)
 	}
 	return nil
 }
 
-func (s *Store) write(src *core.Source, body []byte) error {
+func (s *Store) writeFiles(src *core.Source, body []byte, name string, content func(io.Writer) error) error {
 	meta, err := json.Marshal(src)
 	if err != nil {
 		return err
-	}
-	packed := s.enc.EncodeAll(body, nil)
-	size := int64(len(meta) + len(packed))
-	if size > s.o.MaxBytes {
-		return errors.New("larger than the whole store")
 	}
 	// Written elsewhere and renamed, so that a crash leaves no half entry.
 	tmp, err := os.MkdirTemp(s.root(), "tmp-")
@@ -212,11 +236,22 @@ func (s *Store) write(src *core.Source, body []byte) error {
 		return err
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
-	if err := os.WriteFile(filepath.Join(tmp, bodyFile), packed, 0o600); err != nil {
+	f, err := os.OpenFile(filepath.Join(tmp, name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600) // #nosec G304 -- own directory
+	if err != nil {
+		return err
+	}
+	if err := errors.Join(content(f), f.Close()); err != nil {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(tmp, metaFile), meta, 0o600); err != nil {
 		return err
+	}
+	size, err := dirSize(tmp)
+	if err != nil {
+		return err
+	}
+	if size > s.o.MaxBytes {
+		return errors.New("larger than the whole store")
 	}
 	dir := s.path(src.ID)
 	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
@@ -232,7 +267,9 @@ func (s *Store) write(src *core.Source, body []byte) error {
 	s.byID[src.ID] = s.order.PushFront(&entry{src: *src, size: size, accessed: now, touched: now})
 	s.size += size
 	s.indexURL(src)
-	s.mem.put(src.ID, body)
+	if body != nil {
+		s.mem.put(src.ID, body)
+	}
 	s.evict()
 	return nil
 }

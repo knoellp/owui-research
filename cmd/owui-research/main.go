@@ -18,6 +18,7 @@ import (
 	"github.com/knoellp/owui-research/internal/api"
 	"github.com/knoellp/owui-research/internal/config"
 	"github.com/knoellp/owui-research/internal/engine"
+	"github.com/knoellp/owui-research/internal/engine/hub"
 	"github.com/knoellp/owui-research/internal/engine/science"
 	"github.com/knoellp/owui-research/internal/engine/web"
 	"github.com/knoellp/owui-research/internal/fetch"
@@ -149,6 +150,19 @@ func build(cfg *config.Config, log *slog.Logger) (http.Handler, *store.Store, er
 	})
 	fetcher := engine.Retry(client)
 	pubmed := &science.PubMed{Fetch: fetcher, APIKey: cfg.NCBIAPIKey.Reveal(), Email: cfg.ContactEmail, PageSize: cfg.SearchPageSize}
+	h := &hub.Hub{API: fetcher, Stream: client, Store: st, MaxBytes: cfg.SnapshotMaxBytes, MaxFiles: cfg.SnapshotMaxFiles}
+	gitHub := &hub.GitHub{Hub: h, Token: cfg.GitHubToken.Reveal(), PageSize: cfg.SearchPageSize}
+	gitLab := &hub.GitLab{Hub: h, Base: cfg.GitLabBaseURL, Token: cfg.GitLabToken.Reveal(), PageSize: cfg.SearchPageSize}
+	forgejo := &hub.Forgejo{Hub: h, Base: cfg.ForgejoBaseURL, PageSize: cfg.SearchPageSize}
+	huggingFace := &hub.HuggingFace{Hub: h, Token: cfg.HFToken.Reveal(), PageSize: cfg.SearchPageSize}
+	dockerHub := &hub.DockerHub{Hub: h}
+	openers := []engine.Opener{pubmed, dockerHub, &hub.Opener{Hub: h, Provider: huggingFace}}
+	repos := map[string]api.Repository{}
+	for _, p := range []hub.Provider{gitHub, gitLab, forgejo} {
+		o := &hub.Opener{Hub: h, Provider: p}
+		openers = append(openers, o)
+		repos[p.Name()] = o
+	}
 	html := &web.Engine{Mode: cfg.HTMLMode}
 	if cfg.HTMLBackendURL != nil {
 		html.Backend = web.NewBackend(cfg.HTMLBackendURL, cfg.HTMLBackendAPIKey, cfg.MaxDownloadBytes)
@@ -156,7 +170,7 @@ func build(cfg *config.Config, log *slog.Logger) (http.Handler, *store.Store, er
 	loader := &api.Loader{
 		Key: cfg.LoaderAPIKey,
 		Engine: &engine.Engine{
-			Guard: guard, Fetch: fetcher, Openers: []engine.Opener{pubmed}, HTML: html, Store: st, Fresh: cfg.CacheFresh, Log: log,
+			Guard: guard, Fetch: fetcher, Openers: openers, HTML: html, Store: st, Fresh: cfg.CacheFresh, Log: log,
 		},
 		Budget: cfg.BudgetFetchChars, Concurrency: cfg.Concurrency, Deadline: cfg.RequestDeadline, Tools: cfg.ToolsAPIKey != "",
 		Metrics: metrics, FetchLog: &obs.FetchLog{Dir: filepath.Join(cfg.DataDir, "log"), Log: log}, Log: log,
@@ -165,7 +179,7 @@ func build(cfg *config.Config, log *slog.Logger) (http.Handler, *store.Store, er
 	if cfg.ToolsAPIKey != "" {
 		tools = &api.Tools{
 			Key: cfg.ToolsAPIKey, Sources: st, ReadLimits: reader.Limits{Default: cfg.BudgetReadChars, Max: cfg.BudgetReadMaxChars},
-			MaxMatches: cfg.FindMaxMatches, Science: []science.Searcher{pubmed}, Deadline: cfg.RequestDeadline, Metrics: metrics, Log: log,
+			MaxMatches: cfg.FindMaxMatches, Science: []science.Searcher{pubmed}, Hub: []hub.Searcher{gitHub, gitLab, forgejo, huggingFace, dockerHub}, Repos: repos, Deadline: cfg.RequestDeadline, Metrics: metrics, Log: log,
 		}
 	}
 	return api.New(api.Options{

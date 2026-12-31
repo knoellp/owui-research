@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	neturl "net/url"
 	"regexp"
 	"runtime/debug"
 	"strconv"
@@ -218,6 +219,9 @@ func (l *Loader) render(doc *engine.Document, part int, paging bool) (string, in
 	if src.Kind == core.KindWeb {
 		b.WriteString(" converted=markdown")
 	}
+	if repo := src.IDs["repo"]; repo != "" && src.IDs["commit"] != "" {
+		b.WriteString(" repo=" + escapePath(repo) + "@" + src.IDs["commit"] + " ref=" + escapePath(src.IDs["ref"]))
+	}
 	fmt.Fprintf(&b, " status=%d chars=%d part=%d/%d", src.HTTPStatus, p.Chars(), part, p.Len())
 	if src.Lossy {
 		b.WriteString(" note=some_characters_were_not_decodable")
@@ -231,6 +235,9 @@ func (l *Loader) render(doc *engine.Document, part int, paging bool) (string, in
 		b.WriteString(marker + " shown: an overview, because the content is large\n")
 	case p.Shown(part-1) != "":
 		b.WriteString(marker + " shown: " + p.Shown(part-1) + "\n")
+	}
+	if src.Kind == core.KindRepo && l.Tools && src.ID != "" {
+		b.WriteString(marker + " all files of this repository: find_in_source, or read_source with path, with this source as source_id\n")
 	}
 	if next <= p.Len() {
 		fmt.Fprintf(&b, "%s next: fetch_url(\"%s#research-part=%d\")", marker, url, next)
@@ -247,6 +254,9 @@ func (l *Loader) render(doc *engine.Document, part int, paging bool) (string, in
 	}
 	return b.String(), p.Len(), nil
 }
+
+// escapePath keeps a name on one line and free of spaces.
+func escapePath(s string) string { return (&neturl.URL{Path: s}).EscapedPath() }
 
 var fakeMarker = regexp.MustCompile(`(^|[\n\r])([ \t]*\[owui-research\])`)
 
