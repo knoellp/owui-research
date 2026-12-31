@@ -1,0 +1,11 @@
+# Build output
+/bin/
+/dist/
+*.test
+*.out
+
+# Local configuration and data
+.env
+.env.*
+!.env.example
+/data/
