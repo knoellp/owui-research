@@ -235,3 +235,28 @@ func TestEnvExample(t *testing.T) {
 		t.Errorf("%s is not a supported variable", name)
 	}
 }
+
+// TestDocumentedNames finds misspelled variables in the documentation.
+func TestDocumentedNames(t *testing.T) {
+	known := map[string]bool{
+		"RESEARCH_DOCKER_NETWORK": true, "RESEARCH_DOCKER_NETWORK_EXTERNAL": true, // Compose only
+	}
+	for _, v := range Vars {
+		known[v.Name] = true
+	}
+	files, err := filepath.Glob("../../docs/*.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range append(files, "../../README.md", "../../SECURITY.md", "../../CONTRIBUTING.md", "../../CHANGELOG.md") {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range regexp.MustCompile(`RESEARCH_[A-Z_]*[A-Z]`).FindAllString(string(b), -1) {
+			if !known[name] {
+				t.Errorf("%s: unknown variable %s", f, name)
+			}
+		}
+	}
+}
