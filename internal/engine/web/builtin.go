@@ -300,15 +300,18 @@ func resolveLinks(doc *html.Node, page *url.URL) {
 }
 
 // simplify removes images without a description, reduces images in links to
-// their description, and removes links without text or address.
+// their description, removes links without text or address, and marks
+// superscripts.
 func simplify(n *html.Node) {
-	var images, links []*html.Node
+	var images, links, raised []*html.Node
 	walk(n, func(c *html.Node) bool {
 		switch c.DataAtom {
 		case atom.Img:
 			images = append(images, c)
 		case atom.A:
 			links = append(links, c)
+		case atom.Sup:
+			raised = append(raised, c)
 		}
 		return true
 	})
@@ -324,6 +327,19 @@ func simplify(n *html.Node) {
 			c.Parent.InsertBefore(&html.Node{Type: html.TextNode, Data: alt}, c)
 		}
 		c.Parent.RemoveChild(c)
+	}
+	for _, c := range raised {
+		// Markdown has no superscript, and 10<sup>3</sup> must not become 103.
+		text := ""
+		walk(c, func(n *html.Node) bool {
+			if n.Type == html.TextNode {
+				text += n.Data
+			}
+			return true
+		})
+		if text = strings.TrimSpace(text); text != "" && !strings.HasPrefix(text, "[") {
+			c.InsertBefore(&html.Node{Type: html.TextNode, Data: "^"}, c.FirstChild)
+		}
 	}
 	for _, c := range links {
 		if c.Parent == nil {

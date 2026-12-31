@@ -120,6 +120,18 @@ func TestLinks(t *testing.T) {
 	}
 }
 
+func TestSuperscripts(t *testing.T) {
+	html := `<p>` + strings.Repeat("Some text. ", 10) + `10<sup>3</sup> cells, 5<sup>−2</sup> m, CO<sub>2</sub>, a claim<sup>[1]</sup>, x<sup> </sup>.</p>`
+	p, problem := (&Engine{}).Extract(t.Context(), []byte(html), pageURL)
+	if problem != nil {
+		t.Fatal(problem)
+	}
+	md := string(p.Markdown)
+	if !strings.Contains(md, "10^3 cells, 5^−2 m, CO2") || strings.Contains(md, "claim^") || strings.Contains(md, "x^") {
+		t.Error(md)
+	}
+}
+
 func TestBackend(t *testing.T) {
 	answer, status := `[{"page_content":"# From backend","metadata":{"title":"B"}}]`, 200
 	calls := 0
