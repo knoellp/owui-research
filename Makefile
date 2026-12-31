@@ -1,0 +1,56 @@
+# Every Go command runs in a container. The host needs only Docker and make.
+
+IMAGE   ?= owui-research:local
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
+
+# Tool images come from the Dockerfile, the only place that pins versions.
+stage_image = $(shell awk '$$1 == "FROM" && $$NF == "$(1)" { print $$(NF-2) }' Dockerfile)
+GO_IMAGE    := $(call stage_image,build)
+LINT_IMAGE  := $(call stage_image,lint)
+GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.11.0
+
+# Separate caches per user id, because the containers run as the calling user.
+CACHE   := owui-research-cache-$(shell id -u)
+USER_ID := $(shell id -u):$(shell id -g)
+RUN = docker run --rm --user $(USER_ID) -v "$(CURDIR)":/src -w /src -v $(CACHE):/cache \
+	-e HOME=/tmp -e GOCACHE=/cache/build -e GOMODCACHE=/cache/mod \
+	-e GOLANGCI_LINT_CACHE=/cache/lint -e GOFLAGS=-buildvcs=false -e GOTOOLCHAIN=local
+
+.PHONY: help build test vet lint fmt vuln check docker smoke e2e cache
+
+help: ## list the targets
+	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## / { printf "%-8s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+
+cache:
+	@docker run --rm -v $(CACHE):/cache $(GO_IMAGE) chown $(USER_ID) /cache
+
+build: cache ## build the binary into bin/
+	$(RUN) -e CGO_ENABLED=0 $(GO_IMAGE) go build -trimpath \
+		-ldflags "-s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT)" -o bin/ ./cmd/...
+
+test: cache ## unit and integration tests with the race detector
+	$(RUN) $(GO_IMAGE) go test -race ./...
+
+vet: cache ## go vet
+	$(RUN) $(GO_IMAGE) go vet ./...
+
+lint: cache ## golangci-lint, including formatting
+	$(RUN) $(LINT_IMAGE) golangci-lint run ./...
+
+fmt: cache ## format the code
+	$(RUN) $(LINT_IMAGE) golangci-lint fmt ./...
+
+vuln: cache ## known vulnerabilities (needs network)
+	$(RUN) $(GO_IMAGE) go run $(GOVULNCHECK) ./...
+
+check: vet lint test ## vet, lint and tests; run with -j to parallelize
+
+docker: ## build the image
+	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) -t $(IMAGE) .
+
+smoke: ## check the built image with the Compose file (run "make docker" first)
+	./deploy/smoke.sh
+
+e2e: ## end-to-end tests with Open WebUI
+	@echo "e2e tests are not implemented yet" >&2; exit 1
