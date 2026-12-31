@@ -1,0 +1,6 @@
+# Allow list: nothing else enters the build context.
+*
+!go.mod
+!go.sum
+!cmd
+!internal

@@ -1,0 +1,30 @@
+# Run from the repository root:
+#   docker compose --env-file .env -f deploy/compose.yaml up -d --build
+name: owui-research
+
+services:
+  owui-research:
+    image: owui-research:local
+    build:
+      context: ..
+    env_file: ../.env
+    restart: unless-stopped
+    stop_grace_period: 15s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - data:/data
+    networks: [research]
+    # Open WebUI reaches the service through the Docker network. Publish the
+    # port for local testing only.
+    # ports:
+    #   - "127.0.0.1:8080:8080"
+
+volumes:
+  data:
+
+networks:
+  research:
+    name: ${RESEARCH_DOCKER_NETWORK:-owui-research}
+    external: ${RESEARCH_DOCKER_NETWORK_EXTERNAL:-false}
