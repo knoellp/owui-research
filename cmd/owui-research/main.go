@@ -151,13 +151,20 @@ func build(cfg *config.Config, log *slog.Logger) (http.Handler, *store.Store, er
 	})
 	fetcher := engine.Retry(client)
 	pubmed := &science.PubMed{Fetch: fetcher, APIKey: cfg.NCBIAPIKey.Reveal(), Email: cfg.ContactEmail, PageSize: cfg.SearchPageSize}
+	pmc := &science.PMC{PubMed: pubmed}
+	crossref := &science.Crossref{Fetch: fetcher, Email: cfg.ContactEmail, PageSize: cfg.SearchPageSize}
+	doi := &science.DOI{PubMed: pubmed, PMC: pmc, Crossref: crossref}
+	searchers := []science.Searcher{
+		pubmed, &science.EuropePMC{Fetch: fetcher, PageSize: cfg.SearchPageSize}, crossref,
+		&science.OpenAlex{Fetch: fetcher, APIKey: cfg.OpenAlexAPIKey.Reveal(), PageSize: cfg.SearchPageSize},
+	}
 	h := &hub.Hub{API: fetcher, Stream: client, Store: st, MaxBytes: cfg.SnapshotMaxBytes, MaxFiles: cfg.SnapshotMaxFiles}
 	gitHub := &hub.GitHub{Hub: h, Token: cfg.GitHubToken.Reveal(), PageSize: cfg.SearchPageSize}
 	gitLab := &hub.GitLab{Hub: h, Base: cfg.GitLabBaseURL, Token: cfg.GitLabToken.Reveal(), PageSize: cfg.SearchPageSize}
 	forgejo := &hub.Forgejo{Hub: h, Base: cfg.ForgejoBaseURL, PageSize: cfg.SearchPageSize}
 	huggingFace := &hub.HuggingFace{Hub: h, Token: cfg.HFToken.Reveal(), PageSize: cfg.SearchPageSize}
 	dockerHub := &hub.DockerHub{Hub: h}
-	openers := []engine.Opener{pubmed, dockerHub, &hub.Opener{Hub: h, Provider: huggingFace}}
+	openers := []engine.Opener{pubmed, pmc, doi, dockerHub, &hub.Opener{Hub: h, Provider: huggingFace}}
 	repos := map[string]api.Repository{}
 	for _, p := range []hub.Provider{gitHub, gitLab, forgejo} {
 		o := &hub.Opener{Hub: h, Provider: p}
@@ -180,7 +187,7 @@ func build(cfg *config.Config, log *slog.Logger) (http.Handler, *store.Store, er
 	if cfg.ToolsAPIKey != "" {
 		tools = &api.Tools{
 			Key: cfg.ToolsAPIKey, Sources: st, ReadLimits: reader.Limits{Default: cfg.BudgetReadChars, Max: cfg.BudgetReadMaxChars},
-			MaxMatches: cfg.FindMaxMatches, Science: []science.Searcher{pubmed}, Hub: []hub.Searcher{gitHub, gitLab, forgejo, huggingFace, dockerHub}, Repos: repos, Deadline: cfg.RequestDeadline, Metrics: metrics, Log: log,
+			MaxMatches: cfg.FindMaxMatches, Science: searchers, Hub: []hub.Searcher{gitHub, gitLab, forgejo, huggingFace, dockerHub}, Repos: repos, Deadline: cfg.RequestDeadline, Metrics: metrics, Log: log,
 		}
 	}
 	var write *api.Write
@@ -201,7 +208,7 @@ func build(cfg *config.Config, log *slog.Logger) (http.Handler, *store.Store, er
 
 // hostRates are the documented limits of the APIs.
 func hostRates(cfg *config.Config) map[string]float64 {
-	rates := map[string]float64{science.NCBIHost: science.NCBIRate}
+	rates := map[string]float64{science.NCBIHost: science.NCBIRate, science.CrossrefHost: science.CrossrefRate}
 	if cfg.NCBIAPIKey != "" {
 		rates[science.NCBIHost] = science.NCBIRateWithKey
 	}

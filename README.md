@@ -5,7 +5,7 @@ A Go service that gives [Open WebUI](https://github.com/open-webui/open-webui) r
 Open WebUI's own web loader often hands the model little or nothing: JSON and XML lose their structure, long content is cut in the middle, and failed requests arrive as empty text. This service returns structured data intact, splits long content into parts that stay valid, explains every failure, and lets the model search and read a source instead of loading all of it.
 
 - **Loader** for `fetch_url`: web pages as Markdown; JSON, XML, CSV, feeds and text with their structure.
-- **Search** in PubMed with `search_science`; `fetch_url` opens the hits with abstract, MeSH terms and retraction notices.
+- **Search** in PubMed, Europe PMC, Crossref and OpenAlex with `search_science`. `fetch_url` opens the hits: abstract, MeSH terms and retraction notices from PubMed, the full text from PubMed Central if its license allows reuse, and any `doi.org` address.
 - **Code platforms and hubs**: `search_hub` searches GitHub, GitLab, Codeberg and Hugging Face. `fetch_url` opens repositories, files, issues, pull requests, releases, model cards and Docker Hub images.
 - **Tools** `read_source` and `find_in_source` for sources that are already fetched, including all files of a repository.
 - **Saving** with `save_source` in a knowledge base that belongs to the user (optional).
@@ -122,7 +122,8 @@ Optional keys and what they unlock:
 | Variable | Effect |
 | --- | --- |
 | `RESEARCH_NCBI_API_KEY` | PubMed: 10 instead of 3 requests per second |
-| `RESEARCH_CONTACT_EMAIL` | Sent to APIs that ask for a contact address (NCBI) |
+| `RESEARCH_OPENALEX_API_KEY` | OpenAlex as a source of `search_science`; the key is free |
+| `RESEARCH_CONTACT_EMAIL` | Sent to APIs that ask for a contact address (NCBI, Crossref) |
 | `RESEARCH_GITHUB_TOKEN` | GitHub: 5000 instead of 60 API requests per hour, and code search |
 | `RESEARCH_GITLAB_TOKEN` | GitLab: comments of issues and merge requests |
 | `RESEARCH_HF_TOKEN` | Hugging Face: higher limits |
@@ -178,7 +179,7 @@ With `RESEARCH_TOOLS_API_KEY` set, the service is also an OpenAPI tool server:
 | --- | --- |
 | `read_source` | Read exact lines, a section, records or a path of a fetched source |
 | `find_in_source` | Search in a fetched source and get locators for `read_source` |
-| `search_science` | Search PubMed, with filters for type and year; PubMed syntax passes through unchanged |
+| `search_science` | Search PubMed, Europe PMC, Crossref or OpenAlex, with filters for type and year; the syntax of the database passes through unchanged |
 | `search_hub` | Search repositories, code and issues on GitHub, GitLab and Codeberg, or models, datasets and spaces on Hugging Face |
 
 Every result names a `cite_url`. Errors are returned with HTTP 200 as `{"error": {"code": ..., "message": ..., "retryable": ...}}`, because Open WebUI drops the explanation otherwise.

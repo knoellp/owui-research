@@ -422,6 +422,9 @@ func (c *cappedReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
+// providerShare is the part of a provider's limit that is used.
+const providerShare = 0.8
+
 // hostLimits keeps one rate limiter per host.
 type hostLimits struct {
 	rps   float64
@@ -446,8 +449,9 @@ func (h *hostLimits) get(host string) *rate.Limiter {
 		return l
 	}
 	if rps, ok := h.rates[host]; ok {
-		// No burst: these are limits of the provider.
-		l := rate.NewLimiter(rate.Limit(rps), 1)
+		// These are limits of the provider: no burst, and some distance,
+		// because requests do not arrive as evenly as they are sent.
+		l := rate.NewLimiter(rate.Limit(rps*providerShare), 1)
 		h.m[host] = l
 		return l
 	}

@@ -102,7 +102,7 @@
       "post": {
         "operationId": "search_science",
         "summary": "Search scholarly publications",
-        "description": "Search PubMed for medical and life science publications. Returns titles and metadata, not content. Open a hit with fetch_url(open_url) to get its abstract. Check flags: a retracted publication is no evidence. executed_query shows how the database understood the search.",
+        "description": "Search scholarly publications. Returns titles and metadata, not content. Open a hit with fetch_url(open_url) to get its abstract, or the full text if its license allows. Check flags: a retracted publication is no evidence, a preprint is not peer reviewed. executed_query shows how the database understood the search.",
         "requestBody": {
           "required": true,
           "content": {
@@ -112,8 +112,8 @@
                 "required": ["query"],
                 "properties": {
                   "query": { "type": "string", "description": "English search terms, or PubMed syntax such as spondylodiscitis[mh] AND antibiotics[tiab]" },
-                  "source": { "type": "string", "enum": ["pubmed"], "description": "Database. Default pubmed." },
-                  "types": { "type": "array", "items": { "type": "string", "enum": ["rct", "systematic_review", "meta_analysis", "guideline", "review", "clinical_trial"] }, "description": "Only these publication types (any of them)" },
+                  "source": { "type": "string", "enum": ["pubmed", "europepmc", "crossref", "openalex"], "description": "pubmed (default): medicine. europepmc: also preprints. crossref, openalex: all disciplines." },
+                  "types": { "type": "array", "items": { "type": "string", "enum": ["rct", "systematic_review", "meta_analysis", "guideline", "review", "clinical_trial"] }, "description": "Only these publication types (any of them); pubmed and europepmc" },
                   "year_from": { "type": "integer", "description": "First year of publication" },
                   "year_to": { "type": "integer", "description": "Last year of publication" },
                   "sort": { "type": "string", "enum": ["relevance", "date"], "description": "Default relevance; date is newest first" },

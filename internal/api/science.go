@@ -48,9 +48,14 @@ func (t *Tools) searchScience(ctx context.Context, _ core.Principal, a scienceAr
 	var names []string
 	for _, s := range t.Science {
 		if a.Source == "" || a.Source == s.Name() {
-			return s.Search(ctx, science.Query{
+			r, err := s.Search(ctx, science.Query{
 				Text: a.Query, Types: a.Types, YearFrom: int(a.YearFrom), YearTo: int(a.YearTo), Sort: a.Sort, Page: int(a.Page),
 			})
+			if err != nil {
+				return nil, err
+			}
+			r.Hits = science.Dedupe(r.Hits)
+			return r, nil
 		}
 		names = append(names, s.Name())
 	}

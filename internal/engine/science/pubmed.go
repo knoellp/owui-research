@@ -37,7 +37,11 @@ type PubMed struct {
 func (*PubMed) Name() string { return "pubmed" }
 
 func (p *PubMed) get(ctx context.Context, tool string, params url.Values) ([]byte, error) {
-	params.Set("db", "pubmed")
+	return p.eutils(ctx, "pubmed", tool, params)
+}
+
+func (p *PubMed) eutils(ctx context.Context, db, tool string, params url.Values) ([]byte, error) {
+	params.Set("db", db)
 	params.Set("tool", "owui-research")
 	if p.Email != "" {
 		params.Set("email", p.Email)
@@ -142,6 +146,26 @@ func (p *PubMed) Search(ctx context.Context, q Query) (*Results, error) {
 		return nil, err
 	}
 	return out, nil
+}
+
+// byDOI returns the PMID, or nothing if there is no unique match.
+func (p *PubMed) byDOI(ctx context.Context, doi string) (string, error) {
+	body, err := p.get(ctx, "esearch", url.Values{"term": {`"` + doi + `"[aid]`}, "retmode": {"json"}})
+	if err != nil {
+		return "", err
+	}
+	var search struct {
+		Result struct {
+			IDs []string `json:"idlist"`
+		} `json:"esearchresult"`
+	}
+	if err := json.Unmarshal(body, &search); err != nil {
+		return "", unexpected(NCBIHost, err)
+	}
+	if len(search.Result.IDs) != 1 {
+		return "", nil
+	}
+	return search.Result.IDs[0], nil
 }
 
 func (p *PubMed) summaries(ctx context.Context, ids []string) ([]Hit, error) {

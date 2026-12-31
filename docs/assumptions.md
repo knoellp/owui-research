@@ -31,6 +31,12 @@ External facts this project relies on. Open items must be checked against the pr
 | Forgejo has no API for code search. Codeberg answered every anonymous repository search with 429 and a note about high load; opening repositories works. The search is tested only against recorded answers. | `swagger.v1.json` of Codeberg; live requests | 2026-12-31 |
 | Hugging Face: 500 API requests per 5 minutes without token. `/raw/` returns the LFS pointer, not the weights. An unknown repository is answered with 401. | Header `RateLimit-Policy`; live requests | 2026-12-31 |
 | The Docker Hub API reference has endpoints for a repository and its tags, and no public search. | `docs.docker.com/reference/api/hub/latest.yaml` | 2026-12-31 |
+| EFetch with `db=pmc&id=<number>&retmode=xml` returns one article as JATS. If the publisher does not allow it, the answer has no `<body>`. NCBI prohibits other automated retrieval of PMC pages. | Live requests; PMC page on text mining | 2026-12-31 |
+| NCBI answers with 429 when requests are sent at exactly the allowed rate, because they arrive unevenly. The service uses 80 % of a provider's limit. | Live tests | 2026-12-31 |
+| Crossref: `mailto` selects the polite pool; the anonymous pool allows 1 request per second. `updated-by` lists corrections and retractions. | Response headers `x-rate-limit-limit` and `x-api-pool`; live requests | 2026-12-31 |
+| OpenAlex: a free key in the parameter `api_key` gives a daily budget of $1. Without key all clients of an address share $0.10, so the source needs a key here. | Note in the API's own answers | 2026-12-31 |
+| Europe PMC: `search` with `PUB_TYPE`, `PUB_YEAR` and `sort=P_PDATE_D desc`. It pages with a cursor only; `SRC:PPR` are preprints. | Live requests | 2026-12-31 |
+| Not every DOI is registered at Crossref. Others, such as those of DataCite, are opened as web pages. | `doi.org/ra/`; live requests | 2026-12-31 |
 | Open WebUI 0.14.3 loads the OpenAPI document of a `session` connection without authentication and without the custom headers. Tool calls carry the token of the user and the headers. | `utils/tools.py`, `get_tool_servers_data`; `make e2e` | 2026-12-31 |
 | In Open WebUI 0.14.3, users without admin rights may upload files through the API. Creating a knowledge base needs `workspace.knowledge` and is answered with 401 otherwise. | `routers/files.py`, `routers/knowledge.py`; `make e2e` | 2026-12-31 |
 | A chat started with an API key passes that key on to `session` connections, and saving works with it. | `make e2e` | 2026-12-31 |
@@ -46,6 +52,9 @@ External facts this project relies on. Open items must be checked against the pr
 | If the article extraction keeps less than half of the text outside links, the cleaned page is used. | Reference pages, lists and forums are not articles, and lost content is worse than some clutter. |
 | A document of eight or more parts is answered with an overview unless a part is requested. | The first part of a very large document rarely holds the answer; structure and record counts tell where to look. |
 | Search results may have a `note`, such as search terms that PubMed ignored. | Otherwise a misspelled term silently changes the meaning of the search. |
+| Full text is shown only for a Creative Commons license, public domain, or a license marked as open access. | Being readable in PMC does not include permission to reuse. |
+| `types` with Crossref or OpenAlex is refused, except `review` at OpenAlex. | They do not know these types; ignoring the filter would mislead. |
+| A preprint and its publication are not merged. | Their content can differ. |
 | Superscripts are written with `^`. | `10<sup>3</sup>` must not become `103`. |
 | A repository snapshot is one packed file, not a directory. | Names and links inside an archive cannot do harm, and thousands of small files are avoided. |
 | Private repositories are refused even if a configured token could open them. | Sources are readable for all users of the service. |
@@ -64,6 +73,6 @@ External facts this project relies on. Open items must be checked against the pr
 | NCBI rules for `tool` and `email`: the guideline page refuses automated clients. Both parameters are sent as commonly documented, `email` only if configured. | PubMed search |
 | `robots.txt` of Codeberg excludes `/api/` and `/raw/` for crawlers. The service uses them only for addresses a user asked for. | Maintainer decision |
 | Requests with a GitHub, GitLab or Hugging Face token were tested only against recorded answers. | Use with tokens |
-| Retrieval of a single PMC article as JATS; Europe PMC primary documentation | Full-text articles |
+| `search_science` with an OpenAlex key was tested only against recorded answers. | Use of OpenAlex |
 | A Docling output format with page provenance | Documents |
 | Whether to honour `robots.txt` for fetches started by the service | Maintainer decision |

@@ -94,6 +94,8 @@ type Hit struct {
 	Year         int      `json:"year,omitempty"`
 	PubTypes     []string `json:"pub_types,omitempty"`
 	Flags        []string `json:"flags,omitempty"` // such as retracted
+	CitedBy      int      `json:"cited_by,omitempty"`
+	OpenAccess   bool     `json:"open_access,omitempty"`
 	OpenURL      string   `json:"open_url"`
 	ContentLevel string   `json:"content_level"`
 }

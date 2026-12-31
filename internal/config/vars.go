@@ -53,7 +53,7 @@ var Vars = []Var{
 	{Name: "RESEARCH_DOCLING_API_KEY", Secret: true},
 	{Name: "RESEARCH_NCBI_API_KEY", Secret: true, Implemented: true},
 	{Name: "RESEARCH_CONTACT_EMAIL", Implemented: true},
-	{Name: "RESEARCH_OPENALEX_API_KEY", Secret: true},
+	{Name: "RESEARCH_OPENALEX_API_KEY", Secret: true, Implemented: true},
 	{Name: "RESEARCH_GITHUB_TOKEN", Secret: true, Implemented: true},
 	{Name: "RESEARCH_GITLAB_TOKEN", Secret: true, Implemented: true},
 	{Name: "RESEARCH_HF_TOKEN", Secret: true, Implemented: true},

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -170,6 +171,71 @@ func TestLiveHubs(t *testing.T) {
 		}
 		if r.Error != nil || len(r.Hits) == 0 || r.Hits[0].URL == "" {
 			t.Errorf("%v: %+v", args, r)
+		}
+	}
+}
+
+// TestLiveGolden checks properties of real pages, not their exact text. A
+// failure may also mean that the page has changed.
+func TestLiveGolden(t *testing.T) {
+	raw, err := os.ReadFile("testdata/golden.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pages []struct {
+		URL, Type, Error string
+		Min              int
+		Contains         []string
+		Repo             bool
+	}
+	if err := json.Unmarshal(raw, &pages); err != nil {
+		t.Fatal(err)
+	}
+	l := startLive(t)
+	chars := regexp.MustCompile(` chars=(\d+) `)
+	for _, p := range pages {
+		t.Run(p.URL, func(t *testing.T) {
+			t.Parallel()
+			text := l.crawl(t, p.URL)
+			first, _, _ := strings.Cut(text, "\n")
+			if p.Error != "" {
+				if !strings.HasPrefix(first, "[owui-research] ERROR "+p.Error+":") {
+					t.Errorf("%.300s", text)
+				}
+				return
+			}
+			m := chars.FindStringSubmatch(first)
+			if m == nil {
+				t.Fatalf("%.500s", text)
+			}
+			if n, _ := strconv.Atoi(m[1]); n < p.Min {
+				t.Errorf("only %d characters: %.500s", n, text)
+			}
+			if p.Type != "" && !strings.Contains(first, " type="+p.Type) || p.Repo != strings.Contains(first, " repo=") {
+				t.Errorf("unexpected header: %s", first)
+			}
+			contains(t, text, p.Contains...)
+		})
+	}
+}
+
+func TestLiveScience(t *testing.T) {
+	l := startLive(t)
+	for _, source := range []string{"europepmc", "crossref", "openalex"} {
+		if source == "openalex" && os.Getenv("RESEARCH_OPENALEX_API_KEY") == "" {
+			continue
+		}
+		var r struct {
+			Error any
+			Total int
+			Hits  []struct {
+				Title string
+				URL   string `json:"open_url"`
+			}
+		}
+		l.post(t, "/tools/search_science", map[string]any{"query": "spondylodiscitis", "source": source, "year_from": 2015}, &r)
+		if r.Error != nil || r.Total == 0 || len(r.Hits) == 0 || r.Hits[0].Title == "" || r.Hits[0].URL == "" {
+			t.Errorf("%s: %+v", source, r)
 		}
 	}
 }

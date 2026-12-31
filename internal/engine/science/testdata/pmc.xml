@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<!DOCTYPE pmc-articleset PUBLIC "-//NLM//DTD ARTICLE SET 2.0//EN" "https://dtd.nlm.nih.gov/ncbi/pmc/articleset/nlm-articleset-2.0.dtd">
+<pmc-articleset><article article-type="research-article" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML">
+<front><journal-meta><journal-title-group><journal-title>Example Journal</journal-title></journal-title-group></journal-meta>
+<article-meta>
+<article-id pub-id-type="pmcid">PMC42</article-id><article-id pub-id-type="pmid">11111111</article-id><article-id pub-id-type="doi">10.1000/ex.1</article-id>
+<title-group><article-title>A trial of <italic>examples</italic></article-title></title-group>
+<contrib-group><contrib contrib-type="author"><name><surname>Doe</surname><given-names>Jane</given-names></name><xref ref-type="aff">1</xref></contrib>
+<contrib contrib-type="author"><collab>Example Group<contrib-group><contrib><name><surname>Hidden</surname></name></contrib></contrib-group></collab></contrib>
+<contrib contrib-type="editor"><name><surname>Editor</surname></name></contrib></contrib-group>
+<pub-date><year>2022</year></pub-date><pub-date><year>2021</year></pub-date><volume>3</volume><issue>1</issue><fpage>5</fpage><lpage>9</lpage>
+<permissions><license xlink:href="https://creativecommons.org/licenses/by/4.0/"><license-p>Free to use.</license-p></license></permissions>
+<related-article related-article-type="correction-forward" ext-link-type="doi" xlink:href="10.1000/fix">Example J 2023</related-article>
+<abstract><sec><title>Background</title><p>Why.</p></sec><sec><title>Results</title><p>10<sup>3</sup> patients.</p></sec></abstract>
+<kwd-group><kwd>one</kwd><kwd>two</kwd></kwd-group>
+</article-meta></front>
+<body><p>Opening words [<xref rid="r1">1</xref>].</p>
+<sec><label>1</label><title>Methods</title><p>We did this: <list list-type="order"><list-item><p>first</p></list-item><list-item><p>second<list><list-item><p>nested</p></list-item></list></p></list-item></list> and then more.</p>
+<sec><title>Statistics</title><p>Formula <inline-formula><alternatives><tex-math>\documentclass{x}\begin{document}$a^2$\end{document}</tex-math><mml:math><mml:mi>a</mml:mi></mml:math></alternatives></inline-formula>.</p></sec></sec>
+<sec><title>Results</title>
+<table-wrap><label>Table 1.</label><caption><p>Doses.</p></caption><table><thead><tr><th rowspan="2">Drug</th><th colspan="2">Dose</th></tr><tr><th>low</th><th>high</th></tr></thead><tbody><tr><td rowspan="2">A|B</td><td>1</td><td>2</td></tr><tr><td>3</td></tr></tbody></table><table-wrap-foot><p>In mg.</p></table-wrap-foot></table-wrap>
+<fig><label>Figure 1</label><caption><title>Course.</title><p>Over time.</p></caption><graphic xlink:href="f1.jpg"/></fig></sec></body>
+<back><ack><p>Thanks.</p></ack><ref-list><title>References</title><ref id="r1"><label>1</label><mixed-citation><person-group><name><surname>Roe</surname><given-names>R</given-names></name></person-group><year>2001</year> <article-title>Old work</article-title> <ext-link xlink:href="https://old.example/1">link</ext-link></mixed-citation></ref></ref-list></back>
+</article></pmc-articleset>
