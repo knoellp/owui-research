@@ -15,3 +15,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Source store on disk with memory cache, expiry and size limit. New variable `RESEARCH_CACHE_FRESH`.
 - Prometheus metrics at `/metrics` and a daily fetch log without content and query values.
 - Web pages: main content as Markdown, detection of login, access-check, cookie, error and JavaScript-only pages, optional HTML backend.
+- Tool API with `read_source` and `find_in_source`, enabled by `RESEARCH_TOOLS_API_KEY`.
+- Overview instead of the first part for documents of eight or more parts.

@@ -21,6 +21,7 @@ import (
 	"github.com/knoellp/owui-research/internal/engine/web"
 	"github.com/knoellp/owui-research/internal/fetch"
 	"github.com/knoellp/owui-research/internal/obs"
+	"github.com/knoellp/owui-research/internal/reader"
 	"github.com/knoellp/owui-research/internal/security"
 	"github.com/knoellp/owui-research/internal/store"
 )
@@ -152,11 +153,18 @@ func build(cfg *config.Config, log *slog.Logger) (http.Handler, *store.Store, er
 	loader := &api.Loader{
 		Key:    cfg.LoaderAPIKey,
 		Engine: &engine.Engine{Guard: guard, Fetch: client, HTML: html, Store: st, Fresh: cfg.CacheFresh, Log: log},
-		Budget: cfg.BudgetFetchChars, Concurrency: cfg.Concurrency, Deadline: cfg.RequestDeadline,
+		Budget: cfg.BudgetFetchChars, Concurrency: cfg.Concurrency, Deadline: cfg.RequestDeadline, Tools: cfg.ToolsAPIKey != "",
 		Metrics: metrics, FetchLog: &obs.FetchLog{Dir: filepath.Join(cfg.DataDir, "log"), Log: log}, Log: log,
 	}
+	var tools *api.Tools
+	if cfg.ToolsAPIKey != "" {
+		tools = &api.Tools{
+			Key: cfg.ToolsAPIKey, Sources: st, ReadLimits: reader.Limits{Default: cfg.BudgetReadChars, Max: cfg.BudgetReadMaxChars},
+			MaxMatches: cfg.FindMaxMatches, Deadline: cfg.RequestDeadline, Metrics: metrics, Log: log,
+		}
+	}
 	return api.New(api.Options{
-		Build: api.Build{Version: version, Commit: commit}, DataDir: cfg.DataDir, Log: log, Loader: loader, Metrics: metrics,
+		Build: api.Build{Version: version, Commit: commit}, DataDir: cfg.DataDir, Log: log, Loader: loader, Tools: tools, Metrics: metrics,
 	}), st, nil
 }
 

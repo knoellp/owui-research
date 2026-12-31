@@ -15,7 +15,7 @@ var Vars = []Var{
 	// Core
 	{Name: "RESEARCH_LISTEN_ADDR", Default: ":8080", Implemented: true},
 	{Name: "RESEARCH_LOADER_API_KEY", Secret: true, Implemented: true},
-	{Name: "RESEARCH_TOOLS_API_KEY", Secret: true},
+	{Name: "RESEARCH_TOOLS_API_KEY", Secret: true, Implemented: true},
 	{Name: "RESEARCH_DATA_DIR", Default: "/data", Implemented: true},
 	{Name: "RESEARCH_LOG_LEVEL", Default: "info", Implemented: true},
 	{Name: "RESEARCH_LOG_FORMAT", Default: "json", Implemented: true},
@@ -35,9 +35,9 @@ var Vars = []Var{
 
 	// Budgets and store
 	{Name: "RESEARCH_BUDGET_FETCH_CHARS", Default: "24000", Implemented: true},
-	{Name: "RESEARCH_BUDGET_READ_CHARS", Default: "12000"},
-	{Name: "RESEARCH_BUDGET_READ_MAX_CHARS", Default: "40000"},
-	{Name: "RESEARCH_FIND_MAX_MATCHES", Default: "20"},
+	{Name: "RESEARCH_BUDGET_READ_CHARS", Default: "12000", Implemented: true},
+	{Name: "RESEARCH_BUDGET_READ_MAX_CHARS", Default: "40000", Implemented: true},
+	{Name: "RESEARCH_FIND_MAX_MATCHES", Default: "20", Implemented: true},
 	{Name: "RESEARCH_SEARCH_PAGE_SIZE", Default: "10"},
 	{Name: "RESEARCH_STORE_MAX_BYTES", Default: "2147483648", Implemented: true},
 	{Name: "RESEARCH_CACHE_MEMORY_BYTES", Default: "134217728", Implemented: true},

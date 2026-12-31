@@ -14,6 +14,7 @@ External facts this project relies on. Open items must be checked against the pr
 | `github.com/go-shiori/go-readability` is archived. `codeberg.org/readeck/go-readability/v2` continues it: MIT, pure Go, v2.1.3 from September 2026. Chosen for finding the main content. | Repository state and LICENSE file | 2026-12-31 |
 | `github.com/JohannesKaufmann/html-to-markdown/v2` v2.6.0: MIT, pure Go, active in December 2026. Chosen for the conversion. | Repository state and LICENSE file | 2026-12-31 |
 | PubMed article pages answer automated clients with HTTP 203 and a browser check. Articles have to come from the E-utilities. | Live request | 2026-12-31 |
+| Open WebUI builds tool definitions from `operationId`, `description` and the inline request schema of each operation. | `utils/tools.py`, `convert_openapi_to_tool_payload` at tag v0.14.3 | 2026-12-31 |
 
 ## Decisions
 
@@ -24,6 +25,7 @@ External facts this project relies on. Open items must be checked against the pr
 | Credentials in a URL are refused as `invalid_url`. | They would become an `Authorization` header controlled by the model. |
 | `RESEARCH_CACHE_FRESH` limits how old an answer from the store may be. | The lifetime of a source is renewed on every access, so a frequently requested API would otherwise stay outdated for good. |
 | If the article extraction keeps less than half of the text outside links, the cleaned page is used. | Reference pages, lists and forums are not articles, and lost content is worse than some clutter. |
+| A document of eight or more parts is answered with an overview unless a part is requested. | The first part of a very large document rarely holds the answer; structure and record counts tell where to look. |
 | With a proxy, a host that cannot be resolved locally is refused. | Otherwise the address check would be skipped. |
 
 ## Open

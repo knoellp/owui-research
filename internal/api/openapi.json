@@ -1,0 +1,102 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "owui-research",
+    "description": "Read and search sources that fetch_url has opened.",
+    "version": "1"
+  },
+  "paths": {
+    "/tools/read_source": {
+      "post": {
+        "operationId": "read_source",
+        "summary": "Read part of a fetched source",
+        "description": "Read an exact part of a source opened with fetch_url. The source_id is in the first line of the fetch_url result (source=src_...). Text and web pages are read by lines or by section; JSON, XML and CSV by records of the main list, or by path. Continue with start=end+1 while has_more is true.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["source_id"],
+                "properties": {
+                  "source_id": { "type": "string", "description": "Id of the source, src_..." },
+                  "path": { "type": "string", "description": "JSON pointer (/results/0/name, positions from 0) or XML path (/rss/channel/item[3])" },
+                  "section": { "type": "string", "description": "Heading of a web page or Markdown text; returns the whole section" },
+                  "unit": { "type": "string", "enum": ["lines", "records", "pages"], "description": "What start and end count. Default fits the source." },
+                  "start": { "type": "integer", "minimum": 1, "description": "First unit, counted from 1" },
+                  "end": { "type": "integer", "minimum": 1, "description": "Last unit, inclusive" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The content, or an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "content": { "type": "string" },
+                    "locator": { "type": "object" },
+                    "total": { "type": "integer" },
+                    "has_more": { "type": "boolean" },
+                    "note": { "type": "string" },
+                    "cite_url": { "type": "string" },
+                    "kind": { "type": "string" },
+                    "error": { "type": "object" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tools/find_in_source": {
+      "post": {
+        "operationId": "find_in_source",
+        "summary": "Search inside a fetched source",
+        "description": "Find text in a source opened with fetch_url, without reading all of it. Returns the matches with a locator; pass its fields to read_source to read more. Searches keys and values of JSON, elements of XML, rows of CSV, and lines of text.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["source_id", "query"],
+                "properties": {
+                  "source_id": { "type": "string", "description": "Id of the source, src_..." },
+                  "query": { "type": "string", "description": "Text to find; upper and lower case are the same" },
+                  "path_glob": { "type": "string", "description": "Repositories only: limit to files, such as **/*.go" },
+                  "regex": { "type": "boolean", "description": "Treat query as a regular expression (RE2, case-sensitive)" },
+                  "context": { "type": "integer", "minimum": 0, "maximum": 20, "description": "Lines around a match in text. Default 2." },
+                  "max_matches": { "type": "integer", "minimum": 1, "maximum": 100, "description": "Default 20" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The matches, or an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "matches": { "type": "array", "items": { "type": "object" } },
+                    "total_matches": { "type": "integer" },
+                    "kind": { "type": "string" },
+                    "error": { "type": "object" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

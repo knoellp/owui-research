@@ -47,6 +47,7 @@ const (
 	CodeAccessRestricted Code = "access_restricted"
 	CodeBackend          Code = "backend_error"
 	CodeNotFound         Code = "not_found"
+	CodeInvalidArgument  Code = "invalid_argument"
 	CodeInternal         Code = "internal"
 )
 

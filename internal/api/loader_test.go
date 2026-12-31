@@ -207,7 +207,7 @@ func TestPaging(t *testing.T) {
 	l := newLoader(t, 6000, &bytes.Buffer{})
 	for _, path := range []string{"/large.json", "/large.xml", "/large.csv"} {
 		hits.Store(0)
-		next, units := s.URL+path, 0
+		next, units := s.URL+path+"#research-part=1", 0
 		for n := 1; next != ""; n++ {
 			header, body := split(t, load(t, l, next)[0])
 			if !strings.Contains(header, fmt.Sprintf("part=%d/", n)) || !strings.Contains(header, "shown: ") {
@@ -253,6 +253,21 @@ func TestPaging(t *testing.T) {
 	}
 	if page := load(t, l, s.URL+"/large.json#section")[0]; !strings.Contains(page, "part=1/") {
 		t.Error("an unrelated fragment was not ignored")
+	}
+}
+
+func TestOverviewOfLargeDocuments(t *testing.T) {
+	var hits atomic.Int32
+	s := upstream(t, &hits)
+	l := newLoader(t, 6000, &bytes.Buffer{})
+	header, body := split(t, load(t, l, s.URL+"/large.json")[0])
+	if !strings.Contains(header, "shown: an overview") || !strings.Contains(header, `#research-part=1")`) || strings.Contains(header, "read_source") ||
+		!strings.Contains(body, `path "/results" with 2000 records`) {
+		t.Errorf("%s\n\n%s", header, body)
+	}
+	l.Tools = true
+	if header, _ = split(t, load(t, l, s.URL+"/large.json")[0]); !strings.Contains(header, "read_source with this source") {
+		t.Error(header)
 	}
 }
 
