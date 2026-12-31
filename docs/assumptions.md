@@ -31,6 +31,9 @@ External facts this project relies on. Open items must be checked against the pr
 | Forgejo has no API for code search. Codeberg answered every anonymous repository search with 429 and a note about high load; opening repositories works. The search is tested only against recorded answers. | `swagger.v1.json` of Codeberg; live requests | 2026-12-31 |
 | Hugging Face: 500 API requests per 5 minutes without token. `/raw/` returns the LFS pointer, not the weights. An unknown repository is answered with 401. | Header `RateLimit-Policy`; live requests | 2026-12-31 |
 | The Docker Hub API reference has endpoints for a repository and its tags, and no public search. | `docs.docker.com/reference/api/hub/latest.yaml` | 2026-12-31 |
+| Open WebUI 0.14.3 loads the OpenAPI document of a `session` connection without authentication and without the custom headers. Tool calls carry the token of the user and the headers. | `utils/tools.py`, `get_tool_servers_data`; `make e2e` | 2026-12-31 |
+| In Open WebUI 0.14.3, users without admin rights may upload files through the API. Creating a knowledge base needs `workspace.knowledge` and is answered with 401 otherwise. | `routers/files.py`, `routers/knowledge.py`; `make e2e` | 2026-12-31 |
+| A chat started with an API key passes that key on to `session` connections, and saving works with it. | `make e2e` | 2026-12-31 |
 
 ## Decisions
 
@@ -48,6 +51,9 @@ External facts this project relies on. Open items must be checked against the pr
 | Private repositories are refused even if a configured token could open them. | Sources are readable for all users of the service. |
 | When an API quota is used up, the web page is fetched instead. | The page is better than an error; without token the quota is small. |
 | Code search on GitLab is answered with a hint to use `find_in_source`. | It needs a token and depends on the instance; the snapshot search works everywhere. |
+| `/write/openapi.json` can be read without a key. | Open WebUI sends none for this kind of connection, and the document is public anyway. |
+| Saving compares the owner of the uploaded file with `X-Research-User`. | A wrongly configured connection must not mix up users. |
+| Already saved content is recognised from a journal of this service, not by asking Open WebUI. | It needs no further endpoint with the user's token. |
 | With a proxy, a host that cannot be resolved locally is refused. | Otherwise the address check would be skipped. |
 
 ## Open
@@ -58,7 +64,6 @@ External facts this project relies on. Open items must be checked against the pr
 | NCBI rules for `tool` and `email`: the guideline page refuses automated clients. Both parameters are sent as commonly documented, `email` only if configured. | PubMed search |
 | `robots.txt` of Codeberg excludes `/api/` and `/raw/` for crawlers. The service uses them only for addresses a user asked for. | Maintainer decision |
 | Requests with a GitHub, GitLab or Hugging Face token were tested only against recorded answers. | Use with tokens |
-| Normal users may upload files through the API; a token is present for API-key sessions | `save_source` |
 | Retrieval of a single PMC article as JATS; Europe PMC primary documentation | Full-text articles |
 | A Docling output format with page provenance | Documents |
 | Whether to honour `robots.txt` for fetches started by the service | Maintainer decision |

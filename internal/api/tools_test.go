@@ -165,6 +165,12 @@ func jsonNames(v any) []string {
 
 // TestOpenAPIMatchesHandlers compares names, parameters and result fields.
 func TestOpenAPIMatchesHandlers(t *testing.T) {
+	tl, _ := newTools(t)
+	checkOpenAPI(t, openAPI, "/tools/", tl.tools())
+}
+
+func checkOpenAPI(t *testing.T, document []byte, prefix string, tools map[string]tool) {
+	t.Helper()
 	type schema struct {
 		Required   []string
 		Properties map[string]struct {
@@ -183,18 +189,16 @@ func TestOpenAPIMatchesHandlers(t *testing.T) {
 			Responses   map[string]content
 		}
 	}
-	if err := json.Unmarshal(openAPI, &doc); err != nil {
+	if err := json.Unmarshal(document, &doc); err != nil {
 		t.Fatal(err)
 	}
-	tl, _ := newTools(t)
-	tools := tl.tools()
 	if len(doc.Paths) != len(tools) {
 		t.Errorf("%d documented tools, %d handlers", len(doc.Paths), len(tools))
 	}
 	for path, ops := range doc.Paths {
 		op := ops["post"]
 		h, ok := tools[op.OperationID]
-		if !ok || path != "/tools/"+op.OperationID {
+		if !ok || path != prefix+op.OperationID {
 			t.Errorf("%s: no handler for %q", path, op.OperationID)
 			continue
 		}

@@ -103,7 +103,26 @@ func (h *harness) provider() http.Handler {
 		reply(w, map[string]any{"object": "list", "data": data})
 	})
 	mux.HandleFunc("POST /v1/chat/completions", h.complete)
+	mux.HandleFunc("POST /v1/embeddings", embeddings)
 	return mux
+}
+
+// embeddings returns the same vector for every text.
+func embeddings(w http.ResponseWriter, r *http.Request) {
+	var req struct{ Input any }
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	n := 1
+	if list, ok := req.Input.([]any); ok {
+		n = len(list)
+	}
+	data := make([]map[string]any, n)
+	for i := range data {
+		data[i] = map[string]any{"object": "embedding", "index": i, "embedding": []float64{0.6, 0.8, 0, 0}}
+	}
+	reply(w, map[string]any{"object": "list", "data": data})
 }
 
 type chatRequest struct {

@@ -1,0 +1,46 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "owui-research: saving", "version": "1.0.0", "description": "Saves fetched sources in the user's own knowledge base." },
+  "paths": {
+    "/write/tools/save_source": {
+      "post": {
+        "operationId": "save_source",
+        "summary": "Save a source for the user",
+        "description": "Save a source that was opened with fetch_url in the user's personal knowledge base, together with its origin. Use it only when the user asks to keep or save something.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["source_id"],
+                "properties": {
+                  "source_id": { "type": "string", "description": "src_... from the first line of a fetch_url result" },
+                  "title": { "type": "string", "description": "Title for the saved file. Default: the title of the source." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where the source was saved, or an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "knowledge_base": { "type": "string" },
+                    "file_name": { "type": "string" },
+                    "note": { "type": "string" },
+                    "error": { "type": "object" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

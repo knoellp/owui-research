@@ -21,4 +21,5 @@ The service fetches URLs that a language model chooses, and a model can be influ
 - Do not publish the port. Only Open WebUI needs to reach the service.
 - Never set `RESEARCH_ALLOW_PRIVATE_TARGETS=true` in production. It switches the address check off.
 - With `RESEARCH_EGRESS_PROXY_URL`, the proxy opens the connections, so it has to refuse private targets itself.
+- With `save_source`, Open WebUI passes the token of the user to this service. Whoever can read the traffic between the two can act as that user.
 - Fetched content is untrusted. The service marks it as such, but no marking prevents prompt injection reliably. Be careful with tools that act on behalf of the user in the same chat.

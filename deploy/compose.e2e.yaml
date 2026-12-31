@@ -12,6 +12,15 @@ services:
       OPENAI_API_BASE_URLS: http://harness:9000/v1
       OPENAI_API_KEYS: e2e
       RAG_EMBEDDING_ENGINE: openai
+      RAG_OPENAI_API_BASE_URL: http://harness:9000/v1
+      RAG_OPENAI_API_KEY: e2e
+      # The slim image has no vector database of its own.
+      VECTOR_DB: pgvector
+      PGVECTOR_DB_URL: postgresql://postgres:e2e@vectors/postgres
+      BYPASS_MODEL_ACCESS_CONTROL: "true"
+      USER_PERMISSIONS_WORKSPACE_KNOWLEDGE_ACCESS: "true"
+      ENABLE_API_KEYS: "true"
+      USER_PERMISSIONS_FEATURES_API_KEYS: "true"
       ENABLE_WEB_SEARCH: "true"
       WEB_SEARCH_ENGINE: searxng
       WEB_LOADER_ENGINE: external
@@ -24,15 +33,37 @@ services:
         [{"type": "openapi", "url": "http://harness:9002", "path": "/openapi.json",
           "auth_type": "bearer", "key": "e2e-tools-key",
           "headers": {"X-Research-User": "{{USER_ID}}", "X-Research-Chat": "{{CHAT_ID}}", "X-Research-Model": "{{MODEL_ID}}"},
-          "config": {"enable": true}, "info": {"id": "research", "name": "Research", "description": ""}}]
+          "config": {"enable": true, "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]},
+          "info": {"id": "research", "name": "Research", "description": ""}},
+         {"type": "openapi", "url": "http://harness:9002", "path": "/write/openapi.json", "auth_type": "session", "key": "",
+          "headers": {"X-Research-Key": "e2e-write-secret", "X-Research-User": "{{USER_ID}}", "X-Research-Chat": "{{CHAT_ID}}"},
+          "config": {"enable": true, "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}]},
+          "info": {"id": "research-save", "name": "Research: save", "description": ""}}]
     networks: [e2e]
-    depends_on: [harness, owui-research]
+    depends_on:
+      harness: {condition: service_started}
+      owui-research: {condition: service_started}
+      vectors: {condition: service_healthy}
+
+  vectors:
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    environment:
+      POSTGRES_PASSWORD: e2e
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres]
+      interval: 1s
+      retries: 60
+    networks: [e2e]
 
   owui-research:
     image: ${IMAGE:-owui-research:local}
     environment:
       RESEARCH_LOADER_API_KEY: e2e-loader-key
       RESEARCH_TOOLS_API_KEY: e2e-tools-key
+      RESEARCH_OPENWEBUI_BASE_URL: http://open-webui:8080
+      RESEARCH_WRITE_SHARED_SECRET: e2e-write-secret
+      RESEARCH_LOG_LEVEL: debug
       # For the test website only. Never set this in production.
       RESEARCH_ALLOW_PRIVATE_TARGETS: "true"
     read_only: true

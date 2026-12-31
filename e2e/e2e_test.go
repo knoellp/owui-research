@@ -79,11 +79,11 @@ func eventually(t *testing.T, what string, limit time.Duration, f func() error) 
 	t.Fatalf("%s: %v", what, err)
 }
 
-func signIn(t *testing.T) (token, userID string) {
+func signIn(t *testing.T, email string) (token, userID string) {
 	t.Helper()
 	var out struct{ Token, ID string }
 	eventually(t, "sign in", 150*time.Second, func() error {
-		return do(t, "POST", webui+"/api/v1/auths/signin", "", map[string]string{"email": "admin@example.org", "password": "e2e-password"}, &out)
+		return do(t, "POST", webui+"/api/v1/auths/signin", "", map[string]string{"email": email, "password": "e2e-password"}, &out)
 	})
 	return out.Token, out.ID
 }
@@ -126,7 +126,7 @@ func ask(t *testing.T, token, model string, previous turn, n int) (turn, []provi
 		"messages":     []message{{"user", "Please look."}},
 		"user_message": map[string]any{"id": user, "parentId": parent, "role": "user", "content": "Please look.", "timestamp": time.Now().Unix(), "models": []string{model}},
 		"features":     map[string]bool{"web_search": true},
-		"tool_ids":     []string{"server:research"},
+		"tool_ids":     []string{"server:research", "server:research-save"},
 		"params":       map[string]string{"function_calling": "native"},
 	}
 	if previous.chat != "" {
@@ -194,7 +194,7 @@ func firstJSON(t *testing.T, s string) (value json.RawMessage, rest string) {
 }
 
 func TestEndToEnd(t *testing.T) {
-	token, userID := signIn(t)
+	token, userID := signIn(t, "admin@example.org")
 	// Loads the list of models.
 	var models struct{ Data []struct{ ID string } }
 	eventually(t, "models", 30*time.Second, func() error {
@@ -320,6 +320,105 @@ func TestEndToEnd(t *testing.T) {
 		}
 		if !fragment || calls != 3 {
 			t.Errorf("fragment arrived: %t, tool calls: %d", fragment, calls)
+		}
+	})
+}
+
+// TestSave uses two ordinary users.
+func TestSave(t *testing.T) {
+	admin, _ := signIn(t, "admin@example.org")
+	type user struct{ token, id, inbox string }
+	users := map[string]*user{}
+	type base struct {
+		ID, Name string
+		UserID   string `json:"user_id"`
+	}
+	files := func(t *testing.T, token, id string) []string {
+		t.Helper()
+		var list struct{ Items []struct{ Filename string } }
+		if err := do(t, "GET", webui+"/api/v1/knowledge/"+id+"/files", token, nil, &list); err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, f := range list.Items {
+			names = append(names, f.Filename)
+		}
+		return names
+	}
+	calls := 0
+	for _, name := range []string{"anna", "ben"} {
+		var added struct{ ID string }
+		email := name + "@example.org"
+		eventually(t, "add "+name, 10*time.Second, func() error {
+			return do(t, "POST", webui+"/api/v1/auths/add", admin, map[string]string{"name": name, "email": email, "password": "e2e-password", "role": "user"}, &added)
+		})
+		u := &user{}
+		u.token, u.id = signIn(t, email)
+		users[name] = u
+		first, reqs := ask(t, u.token, "save", turn{}, calls+3)
+		calls += 3
+		if s := last(t, reqs[calls-1]); !strings.Contains(s, "Research Inbox") || !strings.Contains(s, "Prüfung der Dosis.md") {
+			t.Fatalf("%s: %.1500s", name, s)
+		}
+		var list struct{ Items []base }
+		if err := do(t, "GET", webui+"/api/v1/knowledge/", u.token, nil, &list); err != nil {
+			t.Fatal(err)
+		}
+		if len(list.Items) != 1 || list.Items[0].UserID != u.id || list.Items[0].Name != "Research Inbox" {
+			t.Fatalf("%s sees %+v", name, list.Items)
+		}
+		u.inbox = list.Items[0].ID
+		if got := files(t, u.token, u.inbox); len(got) != 1 || got[0] != "Prüfung der Dosis.md" {
+			t.Errorf("%s: %q", name, got)
+		}
+		if name == "anna" {
+			time.Sleep(time.Second) // the first turn has to be saved
+			_, reqs = ask(t, u.token, "save", first, calls+2)
+			calls += 2
+			if s := last(t, reqs[calls-1]); !strings.Contains(s, "already saved") {
+				t.Errorf("duplicate: %.500s", s)
+			}
+		}
+	}
+	anna, ben := users["anna"], users["ben"]
+	if anna.inbox == ben.inbox {
+		t.Error("both use the same inbox")
+	}
+	var ignored json.RawMessage
+	if err := do(t, "GET", webui+"/api/v1/knowledge/"+anna.inbox, ben.token, nil, &ignored); err == nil {
+		t.Error("ben can open the inbox of anna")
+	}
+
+	t.Run("API key", func(t *testing.T) {
+		var key struct {
+			Key string `json:"api_key"`
+		}
+		if err := do(t, "POST", webui+"/api/v1/auths/api_key", anna.token, nil, &key); err != nil {
+			t.Fatal(err)
+		}
+		_, reqs := ask(t, key.Key, "save-key", turn{}, 3)
+		if s := last(t, reqs[2]); !strings.Contains(s, "Feed.md") {
+			t.Errorf("%.1000s", s)
+		}
+		if got := files(t, anna.token, anna.inbox); len(got) != 2 {
+			t.Errorf("%q", got)
+		}
+	})
+	t.Run("token of another user", func(t *testing.T) {
+		b, _ := json.Marshal(map[string]string{"source_id": "src_aaaaaaaaaaaaaaaaaaaaaaaaaa"})
+		req, err := http.NewRequestWithContext(t.Context(), "POST", "http://harness:9002/write/tools/save_source", bytes.NewReader(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+ben.token)
+		req.Header.Set("X-Research-User", anna.id)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != 401 {
+			t.Errorf("without the shared secret: HTTP %d", resp.StatusCode)
 		}
 	})
 }

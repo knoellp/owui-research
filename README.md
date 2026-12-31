@@ -8,6 +8,7 @@ Open WebUI's own web loader often hands the model little or nothing: JSON and XM
 - **Search** in PubMed with `search_science`; `fetch_url` opens the hits with abstract, MeSH terms and retraction notices.
 - **Code platforms and hubs**: `search_hub` searches GitHub, GitLab, Codeberg and Hugging Face. `fetch_url` opens repositories, files, issues, pull requests, releases, model cards and Docker Hub images.
 - **Tools** `read_source` and `find_in_source` for sources that are already fetched, including all files of a repository.
+- **Saving** with `save_source` in a knowledge base that belongs to the user (optional).
 - One static binary in one container. No database, no model calls, no telemetry.
 
 **Status:** early, but usable. More scholarly sources and documents such as PDF are planned.
@@ -87,7 +88,26 @@ TOOL_SERVER_CONNECTIONS='[{"type": "openapi", "url": "http://owui-research:8080"
 
 The headers tell the service who is asking, so that a source belonging to one user stays closed to others.
 
-### 3. Model
+### 3. Saving sources (optional)
+
+`save_source` puts a fetched source into a knowledge base of the user who asks, by default "Research Inbox". Each user gets an own one. The model can only save what was fetched before, not text of its own.
+
+Set two variables for this service: `RESEARCH_OPENWEBUI_BASE_URL`, the internal address of Open WebUI such as `http://open-webui:8080`, and `RESEARCH_WRITE_SHARED_SECRET`, a third random key. Then add a second tool server:
+
+| Field | Value |
+| --- | --- |
+| URL | `http://owui-research:8080` |
+| OpenAPI path | `/write/openapi.json` |
+| Authentication | Session |
+| Headers | `{"X-Research-Key": "YOUR_WRITE_SECRET", "X-Research-User": "{{USER_ID}}", "X-Research-Chat": "{{CHAT_ID}}"}` |
+
+Users need the permission to create knowledge bases (`USER_PERMISSIONS_WORKSPACE_KNOWLEDGE_ACCESS=true`, or for a group in the admin settings).
+
+With this type of authentication Open WebUI sends the user's own token, which can do everything the user can. The service uses it only for the requests that save the source, only to the configured address, and neither stores nor logs it. Use this connection only on a network you trust, since the tokens travel between the two containers without encryption.
+
+A chat can save `RESEARCH_SAVE_MAX_PER_CHAT` sources. Content that is already in the inbox is not saved twice, even if the user has deleted the file there in the meantime. Which user saved what is recorded in `log/saves.jsonl` in the data directory.
+
+### 4. Model
 
 Use a model with native function calling (the default in v0.14; `legacy` does not offer `fetch_url`). For a research preset, enable web search, attach the tool server, and switch off built-in tool groups you do not need: every tool description costs tokens on each request.
 
@@ -117,6 +137,7 @@ Use tokens without access to anything private. The service refuses private repos
 | --- | --- |
 | `POST /crawl` | External web loader for Open WebUI, authenticated with `RESEARCH_LOADER_API_KEY` |
 | `GET /openapi.json`, `POST /tools/*` | Tool API, enabled by `RESEARCH_TOOLS_API_KEY` |
+| `GET /write/openapi.json`, `POST /write/tools/save_source` | Saving, enabled by `RESEARCH_OPENWEBUI_BASE_URL` and `RESEARCH_WRITE_SHARED_SECRET` |
 | `GET /health` | The process is alive |
 | `GET /ready` | The data directory is writable; 503 otherwise |
 | `GET /version` | Version, commit and Go version |

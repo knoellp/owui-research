@@ -23,6 +23,7 @@ type Options struct {
 	DataDir string
 	Log     *slog.Logger
 	Loader  http.Handler // POST /crawl
+	Write   *Write       // nil if saving is disabled
 	Tools   *Tools       // nil disables the tool API
 	Metrics *obs.Metrics // nil disables /metrics
 }
@@ -39,6 +40,9 @@ func New(o Options) http.Handler {
 	}
 	if o.Tools != nil {
 		o.Tools.register(mux)
+	}
+	if o.Write != nil {
+		o.Write.register(mux)
 	}
 	if o.Metrics != nil {
 		mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {

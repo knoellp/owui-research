@@ -24,6 +24,7 @@ import (
 	"github.com/knoellp/owui-research/internal/fetch"
 	"github.com/knoellp/owui-research/internal/obs"
 	"github.com/knoellp/owui-research/internal/reader"
+	"github.com/knoellp/owui-research/internal/save"
 	"github.com/knoellp/owui-research/internal/security"
 	"github.com/knoellp/owui-research/internal/store"
 )
@@ -182,8 +183,19 @@ func build(cfg *config.Config, log *slog.Logger) (http.Handler, *store.Store, er
 			MaxMatches: cfg.FindMaxMatches, Science: []science.Searcher{pubmed}, Hub: []hub.Searcher{gitHub, gitLab, forgejo, huggingFace, dockerHub}, Repos: repos, Deadline: cfg.RequestDeadline, Metrics: metrics, Log: log,
 		}
 	}
+	var write *api.Write
+	if cfg.OpenWebUIBaseURL != nil && cfg.WriteSharedSecret != "" {
+		saver, err := save.New(save.Options{
+			BaseURL: cfg.OpenWebUIBaseURL, Knowledge: cfg.SaveKnowledgeName, MaxPerChat: cfg.SaveMaxPerChat,
+			Journal: filepath.Join(cfg.DataDir, "log", "saves.jsonl"), Sources: st, Log: log,
+		})
+		if err != nil {
+			log.Error("cannot read the journal of saved sources; duplicates may not be recognised", "error", err)
+		}
+		write = &api.Write{Secret: cfg.WriteSharedSecret, Save: saver.Save, Deadline: cfg.RequestDeadline, Metrics: metrics, Log: log}
+	}
 	return api.New(api.Options{
-		Build: api.Build{Version: version, Commit: commit}, DataDir: cfg.DataDir, Log: log, Loader: loader, Tools: tools, Metrics: metrics,
+		Build: api.Build{Version: version, Commit: commit}, DataDir: cfg.DataDir, Log: log, Loader: loader, Tools: tools, Write: write, Metrics: metrics,
 	}), st, nil
 }
 

@@ -61,10 +61,10 @@ var Vars = []Var{
 	{Name: "RESEARCH_FORGEJO_BASE_URL", Default: "https://codeberg.org", Implemented: true},
 	{Name: "RESEARCH_SNAPSHOT_MAX_BYTES", Default: "209715200", Implemented: true},
 	{Name: "RESEARCH_SNAPSHOT_MAX_FILES", Default: "50000", Implemented: true},
-	{Name: "RESEARCH_OPENWEBUI_BASE_URL"},
-	{Name: "RESEARCH_WRITE_SHARED_SECRET", Secret: true},
-	{Name: "RESEARCH_SAVE_KNOWLEDGE_NAME", Default: "Research Inbox"},
-	{Name: "RESEARCH_SAVE_MAX_PER_CHAT", Default: "10"},
+	{Name: "RESEARCH_OPENWEBUI_BASE_URL", Implemented: true},
+	{Name: "RESEARCH_WRITE_SHARED_SECRET", Secret: true, Implemented: true},
+	{Name: "RESEARCH_SAVE_KNOWLEDGE_NAME", Default: "Research Inbox", Implemented: true},
+	{Name: "RESEARCH_SAVE_MAX_PER_CHAT", Default: "10", Implemented: true},
 }
 
 // DeploymentVars are read by deploy/compose.yaml, not by the service. They

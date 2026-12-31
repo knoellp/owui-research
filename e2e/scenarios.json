@@ -3,6 +3,18 @@
   "xml": [{ "tool": "fetch_url", "arguments": { "url": "http://site.example/feed.xml" } }],
   "html": [{ "tool": "fetch_url", "arguments": { "url": "http://site.example/page.html" } }],
   "broken": [{ "tool": "fetch_url", "arguments": { "url": "http://site.example/broken" } }],
+  "save": [
+    { "tool": "fetch_url", "arguments": { "url": "http://site.example/page.html" } },
+    { "tool": "save_source", "arguments": { "source_id": "SOURCE_ID", "title": "Prüfung der Dosis" } },
+    { "text": "saved" },
+    { "tool": "save_source", "arguments": { "source_id": "SOURCE_ID" } },
+    { "text": "saved again" }
+  ],
+  "save-key": [
+    { "tool": "fetch_url", "arguments": { "url": "http://site.example/feed.xml" } },
+    { "tool": "save_source", "arguments": { "source_id": "SOURCE_ID", "title": "Feed" } },
+    { "text": "saved" }
+  ],
   "large": [
     { "tool": "fetch_url", "arguments": { "url": "http://site.example/large.json" } },
     { "tool": "fetch_url", "arguments": { "url": "http://site.example/large.json#research-part=2" } },
