@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "owui-research",
-    "description": "Read and search sources that fetch_url has opened.",
+    "description": "Search publications, and read and search sources that fetch_url has opened.",
     "version": "1"
   },
   "paths": {
@@ -89,6 +89,52 @@
                     "matches": { "type": "array", "items": { "type": "object" } },
                     "total_matches": { "type": "integer" },
                     "kind": { "type": "string" },
+                    "error": { "type": "object" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tools/search_science": {
+      "post": {
+        "operationId": "search_science",
+        "summary": "Search scholarly publications",
+        "description": "Search PubMed for medical and life science publications. Returns titles and metadata, not content. Open a hit with fetch_url(open_url) to get its abstract. Check flags: a retracted publication is no evidence. executed_query shows how the database understood the search.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["query"],
+                "properties": {
+                  "query": { "type": "string", "description": "English search terms, or PubMed syntax such as spondylodiscitis[mh] AND antibiotics[tiab]" },
+                  "source": { "type": "string", "enum": ["pubmed"], "description": "Database. Default pubmed." },
+                  "types": { "type": "array", "items": { "type": "string", "enum": ["rct", "systematic_review", "meta_analysis", "guideline", "review", "clinical_trial"] }, "description": "Only these publication types (any of them)" },
+                  "year_from": { "type": "integer", "description": "First year of publication" },
+                  "year_to": { "type": "integer", "description": "Last year of publication" },
+                  "sort": { "type": "string", "enum": ["relevance", "date"], "description": "Default relevance; date is newest first" },
+                  "page": { "type": "integer", "minimum": 1, "description": "Page of the results, from 1" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The hits, or an error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": { "type": "integer" },
+                    "executed_query": { "type": "string" },
+                    "note": { "type": "string" },
+                    "hits": { "type": "array", "items": { "type": "object" } },
                     "error": { "type": "object" }
                   }
                 }

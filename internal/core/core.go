@@ -22,7 +22,8 @@ const (
 	KindCSV      Kind = "csv"
 	KindText     Kind = "text"
 	KindDocument Kind = "document"
-	KindBinary   Kind = "binary" // recognised, but never stored or returned
+	KindArticle  Kind = "article" // scholarly publication as Markdown
+	KindBinary   Kind = "binary"  // recognised, but never stored or returned
 )
 
 // Code is a stable error code. Codes are part of the public API.

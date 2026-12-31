@@ -42,7 +42,7 @@ func newEngine(t *testing.T, dir string, steps ...step) (*Engine, *fakeFetcher) 
 		t.Fatal(err)
 	}
 	f := &fakeFetcher{steps: steps}
-	return &Engine{Guard: security.NewGuard(false, nil, nil), Fetch: f, Store: st, Fresh: time.Minute, Log: log}, f
+	return &Engine{Guard: security.NewGuard(false, nil, nil), Fetch: Retry(f), Store: st, Fresh: time.Minute, Log: log}, f
 }
 
 func TestCache(t *testing.T) {

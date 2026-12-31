@@ -1,0 +1,24 @@
+{
+ "header": {
+  "type": "esearch",
+  "version": "0.3"
+ },
+ "esearchresult": {
+  "count": "41",
+  "retmax": "3",
+  "retstart": "3",
+  "idlist": [
+   "11111111",
+   "22222222",
+   "33333333"
+  ],
+  "translationset": [],
+  "querytranslation": "\"example disease\"[MeSH Terms] AND 2015/01/01:3000/12/31[Date - Publication]",
+  "errorlist": {
+   "phrasesnotfound": [
+    "qqqx"
+   ],
+   "fieldsnotfound": []
+  }
+ }
+}

@@ -18,6 +18,7 @@ import (
 	"github.com/knoellp/owui-research/internal/api"
 	"github.com/knoellp/owui-research/internal/config"
 	"github.com/knoellp/owui-research/internal/engine"
+	"github.com/knoellp/owui-research/internal/engine/science"
 	"github.com/knoellp/owui-research/internal/engine/web"
 	"github.com/knoellp/owui-research/internal/fetch"
 	"github.com/knoellp/owui-research/internal/obs"
@@ -144,15 +145,19 @@ func build(cfg *config.Config, log *slog.Logger) (http.Handler, *store.Store, er
 	guard := security.NewGuard(cfg.AllowPrivateTargets, cfg.ExtraBlockedCIDRs, nil)
 	client := fetch.New(fetch.Options{
 		Guard: guard, ProxyURL: cfg.EgressProxyURL, Timeout: cfg.FetchTimeout, QueueTimeout: cfg.RequestDeadline,
-		MaxBytes: cfg.MaxDownloadBytes, MaxRedirects: cfg.MaxRedirects, HostRPS: cfg.HostRPS, UserAgent: userAgent,
+		MaxBytes: cfg.MaxDownloadBytes, MaxRedirects: cfg.MaxRedirects, HostRPS: cfg.HostRPS, HostRates: hostRates(cfg), UserAgent: userAgent,
 	})
+	fetcher := engine.Retry(client)
+	pubmed := &science.PubMed{Fetch: fetcher, APIKey: cfg.NCBIAPIKey.Reveal(), Email: cfg.ContactEmail, PageSize: cfg.SearchPageSize}
 	html := &web.Engine{Mode: cfg.HTMLMode}
 	if cfg.HTMLBackendURL != nil {
 		html.Backend = web.NewBackend(cfg.HTMLBackendURL, cfg.HTMLBackendAPIKey, cfg.MaxDownloadBytes)
 	}
 	loader := &api.Loader{
-		Key:    cfg.LoaderAPIKey,
-		Engine: &engine.Engine{Guard: guard, Fetch: client, HTML: html, Store: st, Fresh: cfg.CacheFresh, Log: log},
+		Key: cfg.LoaderAPIKey,
+		Engine: &engine.Engine{
+			Guard: guard, Fetch: fetcher, Openers: []engine.Opener{pubmed}, HTML: html, Store: st, Fresh: cfg.CacheFresh, Log: log,
+		},
 		Budget: cfg.BudgetFetchChars, Concurrency: cfg.Concurrency, Deadline: cfg.RequestDeadline, Tools: cfg.ToolsAPIKey != "",
 		Metrics: metrics, FetchLog: &obs.FetchLog{Dir: filepath.Join(cfg.DataDir, "log"), Log: log}, Log: log,
 	}
@@ -160,12 +165,21 @@ func build(cfg *config.Config, log *slog.Logger) (http.Handler, *store.Store, er
 	if cfg.ToolsAPIKey != "" {
 		tools = &api.Tools{
 			Key: cfg.ToolsAPIKey, Sources: st, ReadLimits: reader.Limits{Default: cfg.BudgetReadChars, Max: cfg.BudgetReadMaxChars},
-			MaxMatches: cfg.FindMaxMatches, Deadline: cfg.RequestDeadline, Metrics: metrics, Log: log,
+			MaxMatches: cfg.FindMaxMatches, Science: []science.Searcher{pubmed}, Deadline: cfg.RequestDeadline, Metrics: metrics, Log: log,
 		}
 	}
 	return api.New(api.Options{
 		Build: api.Build{Version: version, Commit: commit}, DataDir: cfg.DataDir, Log: log, Loader: loader, Tools: tools, Metrics: metrics,
 	}), st, nil
+}
+
+// hostRates are the documented limits of the APIs.
+func hostRates(cfg *config.Config) map[string]float64 {
+	rates := map[string]float64{science.NCBIHost: science.NCBIRate}
+	if cfg.NCBIAPIKey != "" {
+		rates[science.NCBIHost] = science.NCBIRateWithKey
+	}
+	return rates
 }
 
 func sweep(ctx context.Context, st *store.Store) {

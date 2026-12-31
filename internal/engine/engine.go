@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"time"
 
 	"github.com/knoellp/owui-research/internal/core"
@@ -25,14 +26,25 @@ type Fetcher interface {
 	Get(ctx context.Context, url string) (*fetch.Response, error)
 }
 
+// Opener opens the URLs of one service through its API.
+type Opener interface {
+	// Match reports whether the opener is responsible, and returns the
+	// address under which the content is stored and cited.
+	Match(u *url.URL) (address string, ok bool)
+	// Open returns the content for an address from Match. The engine fills in
+	// the general fields of the source.
+	Open(ctx context.Context, address string) (*Document, error)
+}
+
 // Engine opens URLs.
 type Engine struct {
-	Guard *security.Guard
-	Fetch Fetcher
-	HTML  *web.Engine
-	Store *store.Store
-	Fresh time.Duration // maximum age for answering from the store
-	Log   *slog.Logger
+	Guard   *security.Guard
+	Fetch   Fetcher
+	Openers []Opener // asked in order before the generic way
+	HTML    *web.Engine
+	Store   *store.Store
+	Fresh   time.Duration // maximum age for answering from the store
+	Log     *slog.Logger
 }
 
 // Document is an opened source with its content.
@@ -56,13 +68,23 @@ func (e *Engine) Open(ctx context.Context, rawURL string, stored bool) (*Documen
 		return nil, &Failure{Error: core.AsError(err)}
 	}
 	key := u.String()
+	var opener Opener
+	for _, o := range e.Openers {
+		if address, ok := o.Match(u); ok {
+			key, opener = address, o
+			break
+		}
+	}
 	if src, err := e.Store.ByURL(key); err == nil && (stored || time.Since(src.FetchedAt) < e.Fresh) {
 		if body, err := e.Store.Body(src); err == nil {
 			return &Document{Source: *src, Body: body, Cached: true}, nil
 		}
 	}
+	if opener != nil {
+		return e.openWith(ctx, opener, key)
+	}
 
-	resp, err := e.fetch(ctx, key)
+	resp, err := e.Fetch.Get(ctx, key)
 	if err != nil {
 		f := &Failure{Error: core.AsError(err)}
 		if resp != nil {
@@ -92,10 +114,31 @@ func (e *Engine) Open(ctx context.Context, rawURL string, stored bool) (*Documen
 		}
 		doc.Body, doc.Source.Title, doc.Source.Format = page.Markdown, page.Title, core.FormatMarkdown
 	}
+	e.store(ctx, doc)
+	return doc, nil
+}
+
+func (e *Engine) openWith(ctx context.Context, o Opener, address string) (*Document, *Failure) {
+	doc, err := o.Open(ctx, address)
+	if err != nil {
+		return nil, &Failure{Error: core.AsError(err)}
+	}
+	src := &doc.Source
+	src.OriginURL, src.FetchedAt, src.HTTPStatus, src.Owner = address, time.Now().UTC(), 200, core.OwnerPublic
+	if src.FinalURL == "" {
+		src.FinalURL = address
+	}
+	if src.CiteURL == "" {
+		src.CiteURL = address
+	}
+	e.store(ctx, doc)
+	return doc, nil
+}
+
+func (e *Engine) store(ctx context.Context, doc *Document) {
 	if err := e.Store.Put(&doc.Source, doc.Body); err != nil {
 		e.Log.ErrorContext(ctx, "the content is delivered but not stored", "error", err)
 	}
-	return doc, nil
 }
 
 func supported(f core.Format) *core.Error {
@@ -108,9 +151,14 @@ func supported(f core.Format) *core.Error {
 	return nil
 }
 
-// fetch retries at most once. It is the only place that retries.
-func (e *Engine) fetch(ctx context.Context, url string) (*fetch.Response, error) {
-	resp, err := e.Fetch.Get(ctx, url)
+// Retry returns a Fetcher that tries again at most once. It is the only place
+// that retries.
+func Retry(f Fetcher) Fetcher { return retrier{f} }
+
+type retrier struct{ next Fetcher }
+
+func (r retrier) Get(ctx context.Context, url string) (*fetch.Response, error) {
+	resp, err := r.next.Get(ctx, url)
 	if err == nil {
 		return resp, nil
 	}
@@ -135,7 +183,7 @@ func (e *Engine) fetch(ctx context.Context, url string) (*fetch.Response, error)
 		return resp, err
 	case <-timer.C:
 	}
-	resp, err = e.Fetch.Get(ctx, url)
+	resp, err = r.next.Get(ctx, url)
 	if err != nil {
 		again := *core.AsError(err)
 		again.Message = fmt.Sprintf("%s, retried once", again.Message)

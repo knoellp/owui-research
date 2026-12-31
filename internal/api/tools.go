@@ -18,6 +18,7 @@ import (
 
 	"github.com/knoellp/owui-research/internal/config"
 	"github.com/knoellp/owui-research/internal/core"
+	"github.com/knoellp/owui-research/internal/engine/science"
 	"github.com/knoellp/owui-research/internal/obs"
 	"github.com/knoellp/owui-research/internal/reader"
 )
@@ -27,6 +28,7 @@ var openAPI []byte
 
 const (
 	maxQueryChars     = 500
+	maxSearchChars    = 2000
 	maxMatches        = 100
 	maxContext        = 20
 	defaultContext    = 2
@@ -44,7 +46,8 @@ type Tools struct {
 	Key        config.Secret
 	Sources    Sources
 	ReadLimits reader.Limits
-	MaxMatches int // default of find_in_source
+	MaxMatches int                // default of find_in_source
+	Science    []science.Searcher // the first one is the default
 	Deadline   time.Duration
 	Metrics    *obs.Metrics
 	Log        *slog.Logger
@@ -61,6 +64,7 @@ func (t *Tools) tools() map[string]tool {
 	return map[string]tool{
 		"read_source":    newTool(t.readSource),
 		"find_in_source": newTool(t.findInSource),
+		"search_science": newTool(t.searchScience),
 	}
 }
 

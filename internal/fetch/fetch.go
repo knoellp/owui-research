@@ -42,6 +42,7 @@ type Options struct {
 	MaxBytes     int64         // decompressed
 	MaxRedirects int
 	HostRPS      float64
+	HostRates    map[string]float64 // requests per second for single hosts
 	UserAgent    string
 }
 
@@ -92,7 +93,7 @@ func New(o Options) *Client {
 			Transport:     t,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
-		hosts: hostLimits{rps: o.HostRPS, m: map[string]*rate.Limiter{}},
+		hosts: hostLimits{rps: o.HostRPS, rates: o.HostRates, m: map[string]*rate.Limiter{}},
 	}
 }
 
@@ -345,9 +346,10 @@ func (c *cappedReader) Read(p []byte) (int, error) {
 
 // hostLimits keeps one rate limiter per host.
 type hostLimits struct {
-	rps float64
-	mu  sync.Mutex
-	m   map[string]*rate.Limiter
+	rps   float64
+	rates map[string]float64
+	mu    sync.Mutex
+	m     map[string]*rate.Limiter
 }
 
 func (h *hostLimits) wait(ctx context.Context, host string) error {
@@ -363,6 +365,12 @@ func (h *hostLimits) get(host string) *rate.Limiter {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if l := h.m[host]; l != nil {
+		return l
+	}
+	if rps, ok := h.rates[host]; ok {
+		// No burst: these are limits of the provider.
+		l := rate.NewLimiter(rate.Limit(rps), 1)
+		h.m[host] = l
 		return l
 	}
 	burst := max(1, int(math.Ceil(h.rps)))

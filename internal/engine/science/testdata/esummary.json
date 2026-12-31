@@ -1,0 +1,99 @@
+{
+ "header": {
+  "type": "esummary",
+  "version": "0.3"
+ },
+ "result": {
+  "uids": [
+   "11111111",
+   "22222222",
+   "33333333"
+  ],
+  "11111111": {
+   "uid": "11111111",
+   "pubdate": "2021 Mar 29",
+   "source": "Example J",
+   "authors": [
+    {
+     "name": "Doe J",
+     "authtype": "Author",
+     "clusterid": ""
+    },
+    {
+     "name": "Roe R",
+     "authtype": "Author",
+     "clusterid": ""
+    }
+   ],
+   "title": "A trial of <i>examples</i>.",
+   "pubtype": [
+    "Journal Article",
+    "Randomized Controlled Trial"
+   ],
+   "articleids": [
+    {
+     "idtype": "pubmed",
+     "idtypen": 1,
+     "value": "11111111"
+    },
+    {
+     "idtype": "doi",
+     "idtypen": 3,
+     "value": "10.1000/ex.1"
+    },
+    {
+     "idtype": "pmc",
+     "idtypen": 8,
+     "value": "PMC1234567"
+    },
+    {
+     "idtype": "pmcid",
+     "idtypen": 5,
+     "value": "pmc-id: PMC1234567;"
+    }
+   ],
+   "references": [
+    {
+     "refsource": "Example J. 2021",
+     "reftype": "Erratum in",
+     "pmid": 1,
+     "note": ""
+    }
+   ],
+   "attributes": [
+    "Has Abstract"
+   ],
+   "sortpubdate": "2021/03/29 00:00",
+   "booktitle": ""
+  },
+  "22222222": {
+   "uid": "22222222",
+   "pubdate": "2021 Mar 29",
+   "source": "Example J",
+   "authors": [],
+   "title": "A trial of <i>examples</i>.",
+   "pubtype": [
+    "Journal Article",
+    "Retracted Publication"
+   ],
+   "articleids": [],
+   "references": [
+    {
+     "refsource": "x",
+     "reftype": "Expression of concern in",
+     "pmid": "",
+     "note": ""
+    }
+   ],
+   "attributes": [
+    "Has Abstract"
+   ],
+   "sortpubdate": "",
+   "booktitle": ""
+  },
+  "33333333": {
+   "uid": "33333333",
+   "error": "cannot get document summary"
+  }
+ }
+}
