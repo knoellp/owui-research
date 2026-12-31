@@ -7,11 +7,12 @@ Open WebUI's own web loader often hands the model little or nothing: JSON and XM
 - **Loader** for `fetch_url`: web pages as Markdown; JSON, XML, CSV, feeds and text with their structure.
 - **Search** in PubMed, Europe PMC, Crossref and OpenAlex with `search_science`. `fetch_url` opens the hits: abstract, MeSH terms and retraction notices from PubMed, the full text from PubMed Central if its license allows reuse, and any `doi.org` address.
 - **Code platforms and hubs**: `search_hub` searches GitHub, GitLab, Codeberg and Hugging Face. `fetch_url` opens repositories, files, issues, pull requests, releases, model cards and Docker Hub images.
+- **Documents**: PDF and Office files as Markdown with page numbers, through docling-serve (optional).
 - **Tools** `read_source` and `find_in_source` for sources that are already fetched, including all files of a repository.
 - **Saving** with `save_source` in a knowledge base that belongs to the user (optional).
 - One static binary in one container. No database, no model calls, no telemetry.
 
-**Status:** early, but usable. More scholarly sources and documents such as PDF are planned.
+**Status:** early, but usable.
 
 ## Quick start
 
@@ -115,7 +116,7 @@ Open WebUI sends all earlier tool results again with every model call, in later 
 
 ## Configuration
 
-Environment variables only; `RESEARCH_LOADER_API_KEY` is the only required one. [`.env.example`](.env.example) lists all of them with their defaults and marks those without effect so far. Invalid values stop the start with a message that names every affected variable.
+Environment variables only; `RESEARCH_LOADER_API_KEY` is the only required one. [`.env.example`](.env.example) lists all of them with their defaults. Invalid values stop the start with a message that names every affected variable.
 
 Optional keys and what they unlock:
 
@@ -139,8 +140,9 @@ Use tokens without access to anything private. The service refuses private repos
 | `POST /crawl` | External web loader for Open WebUI, authenticated with `RESEARCH_LOADER_API_KEY` |
 | `GET /openapi.json`, `POST /tools/*` | Tool API, enabled by `RESEARCH_TOOLS_API_KEY` |
 | `GET /write/openapi.json`, `POST /write/tools/save_source` | Saving, enabled by `RESEARCH_OPENWEBUI_BASE_URL` and `RESEARCH_WRITE_SHARED_SECRET` |
+| `PUT /process` | External document loader for Open WebUI, enabled by `RESEARCH_DOCLING_URL` and `RESEARCH_PROCESS_API_KEY` |
 | `GET /health` | The process is alive |
-| `GET /ready` | The data directory is writable; 503 otherwise |
+| `GET /ready` | The data directory is writable; 503 otherwise. Names optional backends that do not answer |
 | `GET /version` | Version, commit and Go version |
 | `GET /metrics` | Prometheus metrics, unless `RESEARCH_METRICS_ENABLED=false` |
 
@@ -164,6 +166,29 @@ Web pages are converted to Markdown with their title, author, date, links, table
 Fetched content is kept in `RESEARCH_DATA_DIR`. A repeated request is answered from there if the content is younger than `RESEARCH_CACHE_FRESH`; paging always is, so the parts belong together.
 
 Documents of eight or more parts are answered with an overview first: structure, number of records, headings and a sample.
+
+### Documents
+
+PDF and Office documents need [docling-serve](https://github.com/docling-project/docling-serve), tested with v1.43.0:
+
+```
+RESEARCH_DOCLING_URL=http://docling:5001
+RESEARCH_DOCLING_API_KEY=   # if docling-serve has one
+```
+
+Documents then open as Markdown with headings, lists, tables and page numbers. `read_source` with `unit=pages` reads single pages, and citations of a PDF name the page (`#page=3`). The service downloads the file itself and sends it to docling-serve, which never fetches anything. A conversion may take minutes, longer than `RESEARCH_REQUEST_DEADLINE`. The model is then told to open the address again later, while the conversion goes on.
+
+Docling loses superscripts in PDF files: 10²⁰ arrives as `1020`. Check exponents and footnote marks in the original.
+
+Open WebUI fetches most documents itself and hands only those to the web loader that it does not recognise, such as a PDF behind a redirect. To use this service for the others too, and for uploaded files, set `RESEARCH_PROCESS_API_KEY` and select it in Open WebUI as the external document engine:
+
+```
+CONTENT_EXTRACTION_ENGINE=external
+EXTERNAL_DOCUMENT_LOADER_URL=http://owui-research:8080
+EXTERNAL_DOCUMENT_LOADER_API_KEY=<RESEARCH_PROCESS_API_KEY>
+```
+
+Consider this well: every file that users upload then goes through this service, up to `RESEARCH_MAX_DOWNLOAD_BYTES`. Files sent this way are neither stored nor logged. If Open WebUI only needs Docling for uploads, it can also use docling-serve directly.
 
 ### Repositories
 

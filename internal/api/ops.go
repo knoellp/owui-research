@@ -2,11 +2,15 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"runtime"
+	"sync"
+	"time"
 
 	"github.com/knoellp/owui-research/internal/obs"
 )
@@ -25,7 +29,11 @@ type Options struct {
 	Loader  http.Handler // POST /crawl
 	Write   *Write       // nil if saving is disabled
 	Tools   *Tools       // nil disables the tool API
-	Metrics *obs.Metrics // nil disables /metrics
+	Process http.Handler // PUT /process, or nil
+	// Backends are optional services by name. If one is missing, the service
+	// is ready nevertheless.
+	Backends map[string]*url.URL
+	Metrics  *obs.Metrics // nil disables /metrics
 }
 
 // New returns the router with all enabled endpoints.
@@ -43,6 +51,9 @@ func New(o Options) http.Handler {
 	}
 	if o.Write != nil {
 		o.Write.register(mux)
+	}
+	if o.Process != nil {
+		mux.Handle("PUT /process", o.Process)
 	}
 	if o.Metrics != nil {
 		mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
@@ -68,9 +79,42 @@ func (o Options) ready(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"status": "ready", "checks": map[string]string{"data_dir": "ok"},
-	})
+	checks := map[string]string{"data_dir": "ok"}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for name, u := range o.Backends {
+		wg.Go(func() {
+			state := "ok"
+			if !answers(r.Context(), u) {
+				state = "degraded: not reachable"
+			}
+			mu.Lock()
+			checks[name] = state
+			mu.Unlock()
+		})
+	}
+	wg.Wait()
+	writeJSON(w, http.StatusOK, map[string]any{"status": "ready", "checks": checks})
+}
+
+// probe ignores proxy settings and redirects.
+var probe = &http.Client{
+	Timeout:       2 * time.Second,
+	Transport:     &http.Transport{DisableKeepAlives: true},
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
+// answers reports whether a backend sends any HTTP answer.
+func answers(ctx context.Context, u *url.URL) bool {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return false
+	}
+	resp, err := probe.Do(req)
+	if err != nil {
+		return false
+	}
+	return resp.Body.Close() == nil
 }
 
 func checkWritable(dir string) error {

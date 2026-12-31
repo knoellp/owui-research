@@ -53,9 +53,11 @@ type Engine struct {
 	Fetch   Fetcher
 	Openers []Opener // asked in order before the generic way
 	HTML    *web.Engine
-	Store   *store.Store
-	Fresh   time.Duration // maximum age for answering from the store
-	Log     *slog.Logger
+	// Documents is nil without a backend for PDF and Office documents.
+	Documents Converter
+	Store     *store.Store
+	Fresh     time.Duration // maximum age for answering from the store
+	Log       *slog.Logger
 }
 
 // Document is an opened source with its content.
@@ -94,6 +96,11 @@ func (e *Engine) Open(ctx context.Context, rawURL string, stored bool) (*Documen
 	if opener != nil {
 		doc, err := opener.Open(ctx, key)
 		if err == nil {
+			if doc.Source.Format.Kind() == core.KindDocument {
+				if err := e.convert(ctx, doc); err != nil {
+					return nil, &Failure{Error: err}
+				}
+			}
 			e.complete(ctx, doc, key)
 			return doc, nil
 		}
@@ -113,10 +120,6 @@ func (e *Engine) Open(ctx context.Context, rawURL string, stored bool) (*Documen
 		}
 		return nil, f
 	}
-	if err := supported(resp.Class.Format); err != nil {
-		err.HTTPStatus = resp.Status
-		return nil, &Failure{Error: err}
-	}
 	doc := &Document{Body: resp.Body, Source: core.Source{
 		Kind: resp.Class.Format.Kind(), Format: resp.Class.Format,
 		OriginURL: key, FinalURL: resp.FinalURL, CiteURL: key,
@@ -124,7 +127,15 @@ func (e *Engine) Open(ctx context.Context, rawURL string, stored bool) (*Documen
 		MediaType: resp.Class.Declared, Mismatch: resp.Class.Mismatch, Lossy: resp.Class.Lossy,
 		ETag: resp.ETag, Owner: core.OwnerPublic,
 	}}
-	if doc.Source.Kind == core.KindWeb {
+	switch doc.Source.Kind {
+	case core.KindBinary:
+		return nil, &Failure{Error: supported(doc.Source.Format)}
+	case core.KindDocument:
+		if err := e.convert(ctx, doc); err != nil {
+			err.HTTPStatus = resp.Status
+			return nil, &Failure{Error: err}
+		}
+	case core.KindWeb:
 		page, problem := e.HTML.Extract(ctx, resp.Body, resp.FinalURL)
 		if problem != nil {
 			problem.HTTPStatus = resp.Status
@@ -158,7 +169,7 @@ func (e *Engine) store(ctx context.Context, doc *Document) {
 func supported(f core.Format) *core.Error {
 	switch f.Kind() {
 	case core.KindDocument:
-		return &core.Error{Code: core.CodeUnsupportedType, Message: "PDF and Office documents are not supported here"}
+		return &core.Error{Code: core.CodeUnsupportedType, Message: "PDF and Office documents need a converter, and none is configured; an administrator can set up Docling for this service (RESEARCH_DOCLING_URL) or as the document engine of Open WebUI"}
 	case core.KindBinary:
 		return &core.Error{Code: core.CodeUnsupportedType, Message: "this is a binary file without readable text"}
 	}

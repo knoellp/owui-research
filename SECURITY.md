@@ -22,4 +22,6 @@ The service fetches URLs that a language model chooses, and a model can be influ
 - Never set `RESEARCH_ALLOW_PRIVATE_TARGETS=true` in production. It switches the address check off.
 - With `RESEARCH_EGRESS_PROXY_URL`, the proxy opens the connections, so it has to refuse private targets itself.
 - With `save_source`, Open WebUI passes the token of the user to this service. Whoever can read the traffic between the two can act as that user.
+- docling-serve parses files from the internet. Run it in its own container, without a published port, and keep it up to date.
+- With `PUT /process`, every file that users upload to Open WebUI passes through this service and docling-serve.
 - Fetched content is untrusted. The service marks it as such, but no marking prevents prompt injection reliably. Be careful with tools that act on behalf of the user in the same chat.

@@ -209,6 +209,8 @@ func (l *Loader) render(doc *engine.Document, part int, paging bool) (string, in
 		declared = ""
 	}
 	switch {
+	case (declared == "" || declared == "application/octet-stream") && src.Kind == core.KindDocument:
+		b.WriteString(" type=application/octet-stream")
 	case declared == "" || declared == "application/octet-stream":
 		b.WriteString(" type=" + mediaTypes[detected])
 	case src.Mismatch:
@@ -216,8 +218,13 @@ func (l *Loader) render(doc *engine.Document, part int, paging bool) (string, in
 	default:
 		b.WriteString(" type=" + declared)
 	}
-	if src.Kind == core.KindWeb {
+	if src.Kind == core.KindWeb || src.Kind == core.KindDocument {
 		b.WriteString(" converted=markdown")
+	}
+	if src.Kind == core.KindDocument {
+		if n := len(core.Pages(doc.Body)); n > 0 {
+			fmt.Fprintf(&b, " pages=%d", n)
+		}
 	}
 	if repo := src.IDs["repo"]; repo != "" && src.IDs["commit"] != "" {
 		b.WriteString(" repo=" + escapePath(repo) + "@" + src.IDs["commit"] + " ref=" + escapePath(src.IDs["ref"]))

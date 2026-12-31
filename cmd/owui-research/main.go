@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 	"github.com/knoellp/owui-research/internal/api"
 	"github.com/knoellp/owui-research/internal/config"
 	"github.com/knoellp/owui-research/internal/engine"
+	"github.com/knoellp/owui-research/internal/engine/docling"
 	"github.com/knoellp/owui-research/internal/engine/hub"
 	"github.com/knoellp/owui-research/internal/engine/science"
 	"github.com/knoellp/owui-research/internal/engine/web"
@@ -175,11 +177,24 @@ func build(cfg *config.Config, log *slog.Logger) (http.Handler, *store.Store, er
 	if cfg.HTMLBackendURL != nil {
 		html.Backend = web.NewBackend(cfg.HTMLBackendURL, cfg.HTMLBackendAPIKey, cfg.MaxDownloadBytes)
 	}
+	eng := &engine.Engine{
+		Guard: guard, Fetch: fetcher, Openers: openers, HTML: html, Store: st, Fresh: cfg.CacheFresh, Log: log,
+	}
+	backends := map[string]*url.URL{}
+	if cfg.HTMLBackendURL != nil {
+		backends["html_backend"] = cfg.HTMLBackendURL
+	}
+	var process http.Handler
+	if cfg.DoclingURL != nil {
+		documents := docling.New(cfg.DoclingURL, cfg.DoclingAPIKey)
+		eng.Documents = documents
+		backends["docling"] = cfg.DoclingURL.JoinPath("health")
+		if cfg.ProcessAPIKey != "" {
+			process = &api.Process{Key: cfg.ProcessAPIKey, Documents: documents, MaxBytes: cfg.MaxDownloadBytes, Metrics: metrics, Log: log}
+		}
+	}
 	loader := &api.Loader{
-		Key: cfg.LoaderAPIKey,
-		Engine: &engine.Engine{
-			Guard: guard, Fetch: fetcher, Openers: openers, HTML: html, Store: st, Fresh: cfg.CacheFresh, Log: log,
-		},
+		Key: cfg.LoaderAPIKey, Engine: eng,
 		Budget: cfg.BudgetFetchChars, Concurrency: cfg.Concurrency, Deadline: cfg.RequestDeadline, Tools: cfg.ToolsAPIKey != "",
 		Metrics: metrics, FetchLog: &obs.FetchLog{Dir: filepath.Join(cfg.DataDir, "log"), Log: log}, Log: log,
 	}
@@ -202,7 +217,7 @@ func build(cfg *config.Config, log *slog.Logger) (http.Handler, *store.Store, er
 		write = &api.Write{Secret: cfg.WriteSharedSecret, Save: saver.Save, Deadline: cfg.RequestDeadline, Metrics: metrics, Log: log}
 	}
 	return api.New(api.Options{
-		Build: api.Build{Version: version, Commit: commit}, DataDir: cfg.DataDir, Log: log, Loader: loader, Tools: tools, Write: write, Metrics: metrics,
+		Build: api.Build{Version: version, Commit: commit}, DataDir: cfg.DataDir, Log: log, Loader: loader, Tools: tools, Write: write, Process: process, Backends: backends, Metrics: metrics,
 	}), st, nil
 }
 

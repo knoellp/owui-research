@@ -14,6 +14,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `search_hub`: search on GitHub, GitLab, Codeberg (or another Forgejo) and Hugging Face.
 - Repositories, files, issues, pull requests, commits, comparisons and releases open through the API of their platform, pinned to a commit. `read_source` and `find_in_source` work on all files of a repository.
 - Hugging Face models, datasets and spaces, and Docker Hub images open with their metadata. Weights are never downloaded.
+- PDF and Office documents through docling-serve (`RESEARCH_DOCLING_URL`), with page numbers, `unit=pages` in `read_source`, and citations that name the page.
+- `PUT /process`: external document loader for Open WebUI, off unless `RESEARCH_PROCESS_API_KEY` is set.
+- `/ready` names optional backends that do not answer.
 - `save_source`: saves a fetched source in a knowledge base of the calling user, through a separate write API.
 - Guide for adding services: `docs/extending.md`.
 - `make test-live` for tests against the real services.

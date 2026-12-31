@@ -44,7 +44,12 @@ func Read(src *core.Source, body []byte, loc core.Locator, limits Limits) (*core
 		return nil, core.Invalid("start and end count from 1, and end must not be smaller than start")
 	}
 	if loc.Unit == core.UnitPages {
-		return nil, core.Invalid("this source has no pages")
+		out, err := readPages(body, loc, limits.budget(loc))
+		if err != nil {
+			return nil, err
+		}
+		out.CiteURL = citeURL(src, body, out.Locator)
+		return out, nil
 	}
 	if loc.Section != "" && src.Format != core.FormatMarkdown {
 		return nil, core.Invalid("this source has no sections")
@@ -89,11 +94,66 @@ func Read(src *core.Source, body []byte, loc core.Locator, limits Limits) (*core
 	if err != nil {
 		return nil, err
 	}
-	out.CiteURL = citeURL(src, out.Locator)
+	out.CiteURL = citeURL(src, body, out.Locator)
 	return out, nil
 }
 
-func citeURL(src *core.Source, loc core.Locator) string {
+// readPages reads whole pages of a converted document.
+func readPages(body []byte, loc core.Locator, budget int) (*core.Slice, error) {
+	pages := core.Pages(body)
+	if len(pages) == 0 {
+		return nil, core.Invalid("this source has no pages")
+	}
+	if loc.Path != "" || loc.Section != "" {
+		return nil, core.Invalid("unit=pages cannot be combined with path or section")
+	}
+	size := func(i int) int { return utf8.RuneCount(body[pages[i].Start:pages[i].End]) }
+	from, to, err := take(loc, len(pages), budget, size)
+	if err != nil {
+		return nil, err
+	}
+	out := &core.Slice{Total: len(pages)}
+	if to == from {
+		out.Text = clip(string(body[pages[from].Start:pages[from].End]), budget)
+		out.Note = fmt.Sprintf("page %d is longer than the limit and was cut; read the rest with unit=lines from line %d on",
+			from+1, bytes.Count(body[:pages[from].Start], []byte("\n"))+strings.Count(out.Text, "\n")+1)
+		to = from + 1
+	} else {
+		out.Text = string(body[pages[from].Start:pages[to-1].End])
+	}
+	last := len(pages)
+	if loc.End > 0 {
+		last = min(last, loc.End)
+	}
+	out.More = to < last
+	loc.Start, loc.End = from+1, to
+	out.Locator = loc
+	return out, nil
+}
+
+// pageAt returns the page that a line is on, or 0.
+func pageAt(body []byte, line int) int {
+	page, lines, pos := 0, 1, 0
+	for _, p := range core.Pages(body) {
+		lines += bytes.Count(body[pos:p.Start], []byte("\n"))
+		if pos = p.Start; lines > line {
+			break
+		}
+		page = p.No
+	}
+	return page
+}
+
+func citeURL(src *core.Source, body []byte, loc core.Locator) string {
+	if src.PageAnchor != "" {
+		page := loc.Start
+		if loc.Unit != core.UnitPages {
+			page = pageAt(body, loc.Start)
+		}
+		if page > 0 {
+			return src.CiteURL + fmt.Sprintf(src.PageAnchor, page)
+		}
+	}
 	if src.LineAnchor == "" || loc.Unit != core.UnitLines {
 		return src.CiteURL
 	}
@@ -105,7 +165,7 @@ func Find(src *core.Source, body []byte, q core.FindQuery) ([]core.Match, int, e
 	if q.PathGlob != "" {
 		return nil, 0, core.Invalid("path_glob only works for repositories")
 	}
-	c := &collector{max: q.Max, src: src}
+	c := &collector{max: q.Max, src: src, body: body}
 	switch src.Format {
 	case core.FormatJSON:
 		findJSON(body, q, c)
@@ -126,6 +186,7 @@ func Find(src *core.Source, body []byte, q core.FindQuery) ([]core.Match, int, e
 type collector struct {
 	max, total int
 	src        *core.Source
+	body       []byte
 	matches    []core.Match
 }
 
@@ -134,7 +195,7 @@ func (c *collector) full() bool { return len(c.matches) >= c.max }
 func (c *collector) add(m core.Match) {
 	c.total++
 	if !c.full() {
-		m.CiteURL = citeURL(c.src, m.Locator)
+		m.CiteURL = citeURL(c.src, c.body, m.Locator)
 		c.matches = append(c.matches, m)
 	}
 }
@@ -359,7 +420,11 @@ func findSection(body []byte, lines []span, name string) (heading, int, error) {
 func overviewText(body []byte, markdown bool, budget int) string {
 	lines := lineSpans(body)
 	var b strings.Builder
-	fmt.Fprintf(&b, "%d lines, %d characters\n", len(lines), utf8.RuneCount(body))
+	fmt.Fprintf(&b, "%d lines, %d characters", len(lines), utf8.RuneCount(body))
+	if n := len(core.Pages(body)); n > 0 {
+		fmt.Fprintf(&b, ", %d pages (read_source with unit=pages)", n)
+	}
+	b.WriteByte('\n')
 	if markdown {
 		if hs := headings(body, lines); len(hs) > 0 {
 			b.WriteString("\nSections (line: heading):\n")

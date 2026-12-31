@@ -77,6 +77,7 @@ type Config struct {
 	HTMLMode          HTMLMode
 	DoclingURL        *url.URL
 	DoclingAPIKey     Secret
+	ProcessAPIKey     Secret
 	NCBIAPIKey        Secret
 	ContactEmail      string
 	OpenAlexAPIKey    Secret
@@ -139,6 +140,7 @@ func Load(environ []string) (*Config, error) {
 			string(HTMLBuiltin), string(HTMLBackend), string(HTMLBuiltinThenBackend))),
 		DoclingURL:        l.url("RESEARCH_DOCLING_URL"),
 		DoclingAPIKey:     l.secret("RESEARCH_DOCLING_API_KEY"),
+		ProcessAPIKey:     l.secret("RESEARCH_PROCESS_API_KEY"),
 		NCBIAPIKey:        l.secret("RESEARCH_NCBI_API_KEY"),
 		ContactEmail:      l.email("RESEARCH_CONTACT_EMAIL"),
 		OpenAlexAPIKey:    l.secret("RESEARCH_OPENALEX_API_KEY"),
@@ -198,18 +200,12 @@ func (c *Config) addNotices(l *loader) {
 		c.Notices = append(c.Notices,
 			"save_source disabled: needs RESEARCH_OPENWEBUI_BASE_URL and RESEARCH_WRITE_SHARED_SECRET")
 	}
+	if c.ProcessAPIKey != "" && c.DoclingURL == nil {
+		c.Notices = append(c.Notices, "/process disabled: RESEARCH_PROCESS_API_KEY needs RESEARCH_DOCLING_URL")
+	}
 	if c.AllowPrivateTargets {
 		c.Notices = append(c.Notices,
 			"RESEARCH_ALLOW_PRIVATE_TARGETS disables the outbound target check; never use it in production")
-	}
-	var pending []string
-	for _, v := range Vars {
-		if !v.Implemented && l.isSet(v) {
-			pending = append(pending, v.Name)
-		}
-	}
-	if len(pending) > 0 {
-		c.Notices = append(c.Notices, "set but without effect in this version: "+strings.Join(pending, ", "))
 	}
 	if unknown := l.unknown(); len(unknown) > 0 {
 		c.Notices = append(c.Notices, "unknown variables ignored: "+strings.Join(unknown, ", "))
@@ -239,12 +235,6 @@ func newLoader(environ []string) *loader {
 func (l *loader) fail(name, msg string) {
 	l.failed[name] = true
 	l.errs = append(l.errs, fmt.Errorf("%s %s", name, msg))
-}
-
-// isSet treats an empty value like a missing one, because env files often
-// contain NAME= lines.
-func (l *loader) isSet(v Var) bool {
-	return l.env[v.Name] != "" || (v.Secret && l.env[v.Name+"_FILE"] != "")
 }
 
 func (l *loader) unknown() []string {

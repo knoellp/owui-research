@@ -10,7 +10,7 @@
       "post": {
         "operationId": "read_source",
         "summary": "Read part of a fetched source",
-        "description": "Read an exact part of a source opened with fetch_url. The source_id is in the first line of the fetch_url result (source=src_...). Text and web pages are read by lines or by section; JSON, XML and CSV by records of the main list, or by path. Continue with start=end+1 while has_more is true.",
+        "description": "Read an exact part of a source opened with fetch_url. The source_id is in the first line of the fetch_url result (source=src_...). Text and web pages are read by lines or by section; JSON, XML and CSV by records of the main list, or by path; PDF by pages. Continue with start=end+1 while has_more is true.",
         "requestBody": {
           "required": true,
           "content": {

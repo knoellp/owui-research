@@ -17,7 +17,7 @@ if ! dc run --rm -T driver; then
   exit 1
 fi
 # User tokens (JWT or sk-...) must not appear in the log.
-if dc logs --no-color owui-research | grep -E 'eyJ|sk-|e2e-(loader|tools)-key|e2e-write-secret' >&2; then
+if dc logs --no-color owui-research | grep -E 'eyJ|sk-|e2e-(loader|tools|docling|process)-key|e2e-write-secret' >&2; then
   echo "a secret is in the log" >&2
   exit 1
 fi

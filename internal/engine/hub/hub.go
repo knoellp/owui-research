@@ -344,7 +344,7 @@ func (h *Hub) openFile(ctx context.Context, p Provider, repo, ref, sha, name str
 	}
 	format := resp.Class.Format
 	switch format.Kind() {
-	case core.KindBinary, core.KindDocument:
+	case core.KindBinary:
 		return nil, &core.Error{Code: core.CodeUnsupportedType, Message: "this is a binary file without readable text"}
 	case core.KindWeb:
 		format = core.FormatText // the source code is wanted

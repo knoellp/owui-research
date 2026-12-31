@@ -27,6 +27,10 @@ services:
       EXTERNAL_WEB_LOADER_URL: http://harness:9002/crawl
       EXTERNAL_WEB_LOADER_API_KEY: e2e-loader-key
       WEB_FETCH_MAX_CONTENT_LENGTH: "30000"
+      CONTENT_EXTRACTION_ENGINE: external
+      EXTERNAL_DOCUMENT_LOADER_URL: http://harness:9002
+      EXTERNAL_DOCUMENT_LOADER_API_KEY: e2e-process-key
+      EXTERNAL_DOCUMENT_LOADER_HEADERS: '{"X-Research-User": "{{USER_ID}}", "X-Research-File": "{{FILE_ID}}"}'
       # The test website has a private address.
       ENABLE_LOCAL_WEB_FETCH: "true"
       TOOL_SERVER_CONNECTIONS: >-
@@ -63,6 +67,9 @@ services:
       RESEARCH_TOOLS_API_KEY: e2e-tools-key
       RESEARCH_OPENWEBUI_BASE_URL: http://open-webui:8080
       RESEARCH_WRITE_SHARED_SECRET: e2e-write-secret
+      RESEARCH_DOCLING_URL: http://harness:5001
+      RESEARCH_DOCLING_API_KEY: e2e-docling-key
+      RESEARCH_PROCESS_API_KEY: e2e-process-key
       RESEARCH_LOG_LEVEL: debug
       # For the test website only. Never set this in production.
       RESEARCH_ALLOW_PRIVATE_TARGETS: "true"

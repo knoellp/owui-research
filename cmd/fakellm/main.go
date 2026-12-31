@@ -1,6 +1,6 @@
-// Command fakellm is the counterpart for the end-to-end tests. It plays three
+// Command fakellm is the counterpart for the end-to-end tests. It plays four
 // roles: an OpenAI-compatible provider that follows a script, a small website,
-// and a proxy in front of owui-research. Everything it receives as provider
+// docling-serve, and a proxy in front of owui-research. Everything it receives as provider
 // and as proxy can be read at /captures.
 package main
 
@@ -56,7 +56,7 @@ func main() {
 		log.Fatal(err)
 	}
 	errs := make(chan error)
-	for addr, handler := range map[string]http.Handler{":9000": h.provider(), ":80": site(), ":9002": h.proxy(service)} {
+	for addr, handler := range map[string]http.Handler{":9000": h.provider(), ":80": site(), ":5001": converter(), ":9002": h.proxy(service)} {
 		s := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 		go func() { errs <- s.ListenAndServe() }()
 	}
@@ -202,7 +202,33 @@ func site() http.Handler {
 	page("/large.json", "application/json", 200, LargeJSON())
 	page("/page.html", "text/html; charset=utf-8", 200, `<!DOCTYPE html><html><head><title>Test page</title></head><body><nav><a href="/x">Menu</a></nav><main><h1>Test page</h1><p>`+
 		strings.Repeat("This sentence is the content of the page. ", 20)+`</p><table><tr><th>Drug</th><th>Dose</th></tr><tr><td>A</td><td>5 mg</td></tr></table></main></body></html>`)
+	page("/report.pdf", "application/pdf", 200, "%PDF-1.4\n%\x00")
+	mux.HandleFunc("GET /moved", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/report.pdf", http.StatusFound) })
 	page("/broken", "text/plain", 500, "database is down")
+	return mux
+}
+
+// converter answers like docling-serve, with the same document for every file.
+func converter() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /v1/convert/file/async", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Api-Key") != "e2e-docling-key" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = io.Copy(io.Discard, r.Body)
+		reply(w, map[string]string{"task_id": "1", "task_status": "pending"})
+	})
+	mux.HandleFunc("GET /v1/status/poll/1", func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, map[string]string{"task_id": "1", "task_status": "success"})
+	})
+	mux.HandleFunc("GET /v1/result/1", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"status":"success","document":{"json_content":{"pages":{"1":{},"2":{},"3":{}},
+			"body":{"children":[{"$ref":"#/texts/0"},{"$ref":"#/texts/1"}]},"texts":[
+			{"label":"title","text":"Bridge report","prov":[{"page_no":1}]},
+			{"label":"text","text":"Twenty bridges need repair.","prov":[{"page_no":3}]}]}}}`)
+	})
 	return mux
 }
 

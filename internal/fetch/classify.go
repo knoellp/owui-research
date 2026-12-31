@@ -35,6 +35,11 @@ const (
 	asciiSpace = " \t\r\n"
 )
 
+// Classify is classify for content that was not fetched.
+func Classify(body []byte, contentType, name string) (Class, []byte) {
+	return classify(body, contentType, name)
+}
+
 // classify determines the format and converts text to UTF-8. Content wins over
 // the declared type; the file name only decides between plain text formats.
 func classify(body []byte, contentType, name string) (Class, []byte) {

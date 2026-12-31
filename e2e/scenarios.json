@@ -23,5 +23,11 @@
     { "text": "first answer" },
     { "tool": "read_source", "arguments": { "source_id": "SOURCE_ID", "start": 1, "end": 1 } },
     { "text": "second answer" }
+  ],
+  "document": [
+    {"tool": "fetch_url", "arguments": {"url": "http://site.example/moved"}},
+    {"tool": "read_source", "arguments": {"source_id": "SOURCE_ID", "unit": "pages", "start": 3}},
+    {"tool": "fetch_url", "arguments": {"url": "http://site.example/report.pdf"}},
+    {"text": "done"}
   ]
 }

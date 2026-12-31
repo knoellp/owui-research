@@ -40,6 +40,11 @@ External facts this project relies on. Open items must be checked against the pr
 | Open WebUI 0.14.3 loads the OpenAPI document of a `session` connection without authentication and without the custom headers. Tool calls carry the token of the user and the headers. | `utils/tools.py`, `get_tool_servers_data`; `make e2e` | 2026-12-31 |
 | In Open WebUI 0.14.3, users without admin rights may upload files through the API. Creating a knowledge base needs `workspace.knowledge` and is answered with 401 otherwise. | `routers/files.py`, `routers/knowledge.py`; `make e2e` | 2026-12-31 |
 | A chat started with an API key passes that key on to `session` connections, and saving works with it. | `make e2e` | 2026-12-31 |
+| docling-serve 1.43.0: `POST /v1/convert/file/async`, `GET /v1/status/poll/{id}?wait=`, `GET /v1/result/{id}`, header `X-Api-Key`. A synchronous request ends after 120 seconds. | `docling_serve/app.py`, `docs/configuration.md` at tag v1.43.0 | 2026-12-31 |
+| Only the JSON format of Docling has page numbers (`prov[].page_no`). The Markdown export marks page breaks without numbers and skips empty pages. | `docling_core/transforms/serializer` at v2.110.0 | 2026-12-31 |
+| Docling 1.43.0 loses superscripts in PDF files (`10^20` becomes `1020`) and marks the title of a PDF as an ordinary heading. | Conversion of arXiv 1706.03762 with the real service | 2026-12-31 |
+| Open WebUI 0.14.3 sends files to an external document loader with `PUT /process`. `{{USER_ID}}` and `{{FILE_ID}}` in its custom headers are filled for uploads and empty for documents opened with `fetch_url`. | `retrieval/loaders`, `routers/retrieval.py`; `make e2e` | 2026-12-31 |
+| Open WebUI counts `metadata.page` from 0 and links citations of a file to that page. | `CitationModal.svelte` at tag v0.14.3 | 2026-12-31 |
 
 ## Decisions
 
@@ -55,6 +60,10 @@ External facts this project relies on. Open items must be checked against the pr
 | Full text is shown only for a Creative Commons license, public domain, or a license marked as open access. | Being readable in PMC does not include permission to reuse. |
 | `types` with Crossref or OpenAlex is refused, except `review` at OpenAlex. | They do not know these types; ignoring the filter would mislead. |
 | A preprint and its publication are not merged. | Their content can differ. |
+| Every conversion uses the asynchronous API and goes on when the request has ended. The same file sent again gets the result. | Large documents take longer than a request may. |
+| Files from `PUT /process` are not stored. | They belong to a user, and sources are readable for all users. |
+| `RESEARCH_PROCESS_API_KEY` enables `PUT /process`. | It must be a deliberate choice, and an own key fits the other endpoints. |
+| Text inside pictures of a document is left out; the caption stays. | It is mostly axis labels and similar fragments. |
 | Superscripts are written with `^`. | `10<sup>3</sup>` must not become `103`. |
 | A repository snapshot is one packed file, not a directory. | Names and links inside an archive cannot do harm, and thousands of small files are avoided. |
 | Private repositories are refused even if a configured token could open them. | Sources are readable for all users of the service. |
@@ -74,5 +83,4 @@ External facts this project relies on. Open items must be checked against the pr
 | `robots.txt` of Codeberg excludes `/api/` and `/raw/` for crawlers. The service uses them only for addresses a user asked for. | Maintainer decision |
 | Requests with a GitHub, GitLab or Hugging Face token were tested only against recorded answers. | Use with tokens |
 | `search_science` with an OpenAlex key was tested only against recorded answers. | Use of OpenAlex |
-| A Docling output format with page provenance | Documents |
 | Whether to honour `robots.txt` for fetches started by the service | Maintainer decision |

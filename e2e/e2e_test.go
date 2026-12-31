@@ -9,6 +9,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"strings"
 	"testing"
@@ -421,6 +422,64 @@ func TestSave(t *testing.T) {
 			t.Errorf("without the shared secret: HTTP %d", resp.StatusCode)
 		}
 	})
+}
+
+// TestDocuments covers the three ways of a PDF: behind a redirect, where only
+// the web loader follows, fetched by Open WebUI itself, and uploaded.
+func TestDocuments(t *testing.T) {
+	admin, adminID := signIn(t, "admin@example.org")
+	_, reqs := ask(t, admin, "document", turn{}, 4)
+	if s := last(t, reqs[1]); !strings.Contains(s, " type=application/pdf converted=markdown pages=3 ") || !strings.Contains(s, "# Bridge report") {
+		t.Errorf("%.1500s", s)
+	}
+	if s := last(t, reqs[2]); !strings.Contains(s, "Twenty bridges") || !strings.Contains(s, "#page=3") {
+		t.Errorf("%.1500s", s)
+	}
+	if s := last(t, reqs[3]); !strings.Contains(s, "Twenty bridges") {
+		t.Errorf("%.1500s", s)
+	}
+
+	var form bytes.Buffer
+	w := multipart.NewWriter(&form)
+	part, err := w.CreateFormFile("file", "Bericht 1.pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.WriteString(part, "%PDF-1.4\n%\x00")
+	_ = w.Close()
+	req, err := http.NewRequestWithContext(t.Context(), "POST", webui+"/api/v1/files/?process=true&process_in_background=false", &form)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	req.Header.Set("Authorization", "Bearer "+admin)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var file struct{ ID string }
+	if err := json.NewDecoder(resp.Body).Decode(&file); err != nil || file.ID == "" {
+		t.Fatalf("HTTP %d: %v", resp.StatusCode, err)
+	}
+	var content struct{ Content string }
+	if err := do(t, "GET", webui+"/api/v1/files/"+file.ID+"/data/content", admin, nil, &content); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(content.Content, "Twenty bridges") {
+		t.Errorf("%q", content.Content)
+	}
+
+	// The placeholders tell a fetched document from an uploaded one.
+	var seen []string
+	for _, c := range captures(t) {
+		if c.Path == "/process" && (c.Header.Get("X-Research-File") == file.ID || c.Header.Get("X-Research-File") == "") {
+			seen = append(seen, c.Header.Get("X-Research-User")+"/"+c.Header.Get("X-Research-File"))
+		}
+	}
+	if len(seen) != 2 || seen[0] != "/" || seen[1] != adminID+"/"+file.ID {
+		t.Errorf("%q", seen)
+	}
 }
 
 // sizes lists the lengths of the tool results in each request.
