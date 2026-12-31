@@ -68,6 +68,7 @@ type Config struct {
 	SearchPageSize     int
 	StoreMaxBytes      int64
 	CacheMemoryBytes   int64
+	CacheFresh         time.Duration
 	TTLDefault         time.Duration
 	TTLPinned          time.Duration
 
@@ -121,13 +122,14 @@ func Load(environ []string) (*Config, error) {
 		AllowPrivateTargets: l.bool("RESEARCH_ALLOW_PRIVATE_TARGETS"),
 		ExtraBlockedCIDRs:   l.prefixes("RESEARCH_EXTRA_BLOCKED_CIDRS"),
 
-		BudgetFetchChars:   l.int("RESEARCH_BUDGET_FETCH_CHARS", 1),
+		BudgetFetchChars:   l.int("RESEARCH_BUDGET_FETCH_CHARS", 2000),
 		BudgetReadChars:    l.int("RESEARCH_BUDGET_READ_CHARS", 1),
 		BudgetReadMaxChars: l.int("RESEARCH_BUDGET_READ_MAX_CHARS", 1),
 		FindMaxMatches:     l.int("RESEARCH_FIND_MAX_MATCHES", 1),
 		SearchPageSize:     l.int("RESEARCH_SEARCH_PAGE_SIZE", 1),
 		StoreMaxBytes:      l.int64("RESEARCH_STORE_MAX_BYTES", 1),
 		CacheMemoryBytes:   l.int64("RESEARCH_CACHE_MEMORY_BYTES", 0),
+		CacheFresh:         l.durationOrZero("RESEARCH_CACHE_FRESH"),
 		TTLDefault:         l.duration("RESEARCH_TTL_DEFAULT"),
 		TTLPinned:          l.duration("RESEARCH_TTL_PINNED"),
 
@@ -366,6 +368,14 @@ func (l *loader) duration(name string) time.Duration {
 	d, err := time.ParseDuration(l.get(name))
 	if err != nil || d <= 0 {
 		l.fail(name, "must be a positive duration such as 30s or 24h")
+	}
+	return d
+}
+
+func (l *loader) durationOrZero(name string) time.Duration {
+	d, err := time.ParseDuration(l.get(name))
+	if err != nil || d < 0 {
+		l.fail(name, "must be a duration such as 5m, or 0")
 	}
 	return d
 }
