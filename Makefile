@@ -17,7 +17,7 @@ RUN = docker run --rm --user $(USER_ID) -v "$(CURDIR)":/src -w /src -v $(CACHE):
 	-e HOME=/tmp -e GOCACHE=/cache/build -e GOMODCACHE=/cache/mod \
 	-e GOLANGCI_LINT_CACHE=/cache/lint -e GOFLAGS=-buildvcs=false -e GOTOOLCHAIN=local
 
-.PHONY: help build test vet lint fmt vuln check docker smoke e2e cache
+.PHONY: help build test vet lint fmt vuln fuzz tidy check docker smoke e2e cache
 
 help: ## list the targets
 	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## / { printf "%-8s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -54,3 +54,10 @@ smoke: ## check the built image with the Compose file (run "make docker" first)
 
 e2e: ## end-to-end tests with Open WebUI
 	@echo "e2e tests are not implemented yet" >&2; exit 1
+
+fuzz: cache ## fuzz the URL check and the classification for 20 seconds each
+	$(RUN) $(GO_IMAGE) go test ./internal/security -run '^$$' -fuzz FuzzParse -fuzztime 20s
+	$(RUN) $(GO_IMAGE) go test ./internal/fetch -run '^$$' -fuzz FuzzClassify -fuzztime 20s
+
+tidy: cache ## update go.mod and go.sum
+	$(RUN) $(GO_IMAGE) go mod tidy

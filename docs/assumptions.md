@@ -7,6 +7,17 @@ External facts this project relies on. Open items must be checked against the pr
 | Fact | How | Date |
 | --- | --- | --- |
 | `docker compose -f deploy/compose.yaml` does not use a `.env` file in the repository root for variables inside the Compose file. `--env-file .env` is needed. | Tested with Docker Compose 5.8.1 | 2026-12-31 |
+| Ranges that are not globally reachable: the IANA IPv4 and IPv6 special-purpose address registries. For IPv6 only `2000::/3` minus its special ranges is allowed, so NAT64 (`64:ff9b::/96`) is blocked too. | iana.org registries, compared with `internal/security` | 2026-12-31 |
+| `govulncheck` 1.1.4 crashes with Go 1.27; 1.11.0 works. | Tested; version from proxy.golang.org | 2026-12-31 |
+
+## Decisions
+
+| Decision | Reason |
+| --- | --- |
+| Too many redirects are reported as `access_restricted`. | The list of error codes has no redirect code, and such loops usually come from cookie or login walls. |
+| A 3xx status without a usable `Location` is reported as `empty_content`. | There is neither content nor a target. |
+| Credentials in a URL are refused as `invalid_url`. | They would become an `Authorization` header controlled by the model. |
+| With a proxy, a host that cannot be resolved locally is refused. | Otherwise the address check would be skipped. |
 
 ## Open
 
