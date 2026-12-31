@@ -1,0 +1,30 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please report security problems privately, see SECURITY.md. Remove keys, tokens and private addresses from everything you paste.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: For a problem with a page or API, include the public URL.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of owui-research
+      description: Output of GET /version, or the image tag
+    validations:
+      required: true
+  - type: input
+    id: webui
+    attributes:
+      label: Version of Open WebUI
+  - type: textarea
+    id: result
+    attributes:
+      label: Tool result or log lines
+      render: text
