@@ -31,6 +31,22 @@ echo "ok: /ready answers 200 with a writable data volume"
   || fail "unexpected user, writable root filesystem or published port"
 echo "ok: non-root, read-only, no published port"
 
+crawl() { # URL
+  local ip
+  ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$id")"
+  curl -sS -m 20 -H 'Authorization: Bearer smoke-test-key' -d "{\"urls\":[\"$1\"]}" "http://$ip:8080/crawl"
+}
+out="$(crawl http://localhost:8080/version)"
+grep -q 'ERROR blocked_target' <<<"$out" || fail "a local target was not blocked: $out"
+echo "ok: /crawl refuses a local target"
+
+echo 'RESEARCH_ALLOW_PRIVATE_TARGETS=true' >> "$tmp/env"
+dc up -d --no-build --wait --wait-timeout 30 || fail "restart failed"
+id="$(dc ps -q owui-research)"
+out="$(crawl http://localhost:8080/version)"
+grep -q 'source=src_' <<<"$out" && grep -q '\\"commit\\"' <<<"$out" || fail "/crawl did not return the content: $out"
+echo "ok: /crawl returns and stores content"
+
 dc logs | grep -q smoke-test-key && fail "the key appears in the log"
 dc stop >/dev/null 2>&1
 [ "$(docker inspect -f '{{.State.ExitCode}}' "$id")" = 0 ] || fail "unclean stop"

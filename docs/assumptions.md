@@ -9,6 +9,8 @@ External facts this project relies on. Open items must be checked against the pr
 | `docker compose -f deploy/compose.yaml` does not use a `.env` file in the repository root for variables inside the Compose file. `--env-file .env` is needed. | Tested with Docker Compose 5.8.1 | 2026-12-31 |
 | Ranges that are not globally reachable: the IANA IPv4 and IPv6 special-purpose address registries. For IPv6 only `2000::/3` minus its special ranges is allowed, so NAT64 (`64:ff9b::/96`) is blocked too. | iana.org registries, compared with `internal/security` | 2026-12-31 |
 | `govulncheck` 1.1.4 crashes with Go 1.27; 1.11.0 works. | Tested; version from proxy.golang.org | 2026-12-31 |
+| Open WebUI 0.14.3 sends `{"urls": [...]}` in batches of 20 without a timeout, reads `page_content` and `metadata`, and drops the whole batch on any HTTP error. | `retrieval/loaders/external_web.py` at tag v0.14.3 | 2026-12-31 |
+| Go 1.27 has no public zstd package. `github.com/klauspost/compress/zstd` is pure Go under BSD-3-Clause, with xxhash code under MIT. | Go source tree; LICENSE files of v1.21.0 | 2026-12-31 |
 
 ## Decisions
 
@@ -17,6 +19,7 @@ External facts this project relies on. Open items must be checked against the pr
 | Too many redirects are reported as `access_restricted`. | The list of error codes has no redirect code, and such loops usually come from cookie or login walls. |
 | A 3xx status without a usable `Location` is reported as `empty_content`. | There is neither content nor a target. |
 | Credentials in a URL are refused as `invalid_url`. | They would become an `Authorization` header controlled by the model. |
+| `RESEARCH_CACHE_FRESH` limits how old an answer from the store may be. | The lifetime of a source is renewed on every access, so a frequently requested API would otherwise stay outdated for good. |
 | With a proxy, a host that cannot be resolved locally is refused. | Otherwise the address check would be skipped. |
 
 ## Open

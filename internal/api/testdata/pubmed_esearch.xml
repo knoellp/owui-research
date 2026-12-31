@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE eSearchResult PUBLIC "-//NLM//DTD esearch 20060628//EN" "https://eutils.ncbi.nlm.nih.gov/eutils/dtd/20060628/esearch.dtd">
+<eSearchResult><Count>4943</Count><RetMax>20</RetMax><RetStart>0</RetStart><IdList>
+<Id>43255533</Id>
+<Id>43245549</Id>
+<Id>43238726</Id>
+<Id>43227143</Id>
+<Id>43225595</Id>
+<Id>43219663</Id>
+<Id>43219501</Id>
+<Id>43217810</Id>
+<Id>43217578</Id>
+<Id>43215095</Id>
+<Id>43214837</Id>
+<Id>43214379</Id>
+<Id>43203790</Id>
+<Id>43201494</Id>
+<Id>43201083</Id>
+<Id>43192725</Id>
+<Id>43186093</Id>
+<Id>43163352</Id>
+<Id>43155480</Id>
+<Id>43155312</Id>
+</IdList><TranslationSet><Translation>     <From>spondylodiscitis</From>     <To>"discitis"[MeSH Terms] OR "discitis"[All Fields] OR "spondylodiscitis"[All Fields]</To>    </Translation></TranslationSet><QueryTranslation>"discitis"[MeSH Terms] OR "discitis"[All Fields] OR "spondylodiscitis"[All Fields]</QueryTranslation></eSearchResult>

@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"os"
 	"runtime"
+
+	"github.com/knoellp/owui-research/internal/obs"
 )
 
 // Build identifies the running binary.
@@ -20,6 +22,8 @@ type Options struct {
 	Build   Build
 	DataDir string
 	Log     *slog.Logger
+	Loader  http.Handler // POST /crawl
+	Metrics *obs.Metrics // nil disables /metrics
 }
 
 // New returns the router with all enabled endpoints.
@@ -29,6 +33,15 @@ func New(o Options) http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	mux.HandleFunc("GET /ready", o.ready)
+	if o.Loader != nil {
+		mux.Handle("POST /crawl", o.Loader)
+	}
+	if o.Metrics != nil {
+		mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+			o.Metrics.Write(w)
+		})
+	}
 	mux.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{
 			"version": o.Build.Version, "commit": o.Build.Commit, "go": runtime.Version(),
@@ -72,5 +85,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v) // the client is gone if this fails
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(v) // the client is gone if this fails
 }

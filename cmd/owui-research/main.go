@@ -11,12 +11,17 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
 	"github.com/knoellp/owui-research/internal/api"
 	"github.com/knoellp/owui-research/internal/config"
+	"github.com/knoellp/owui-research/internal/engine"
+	"github.com/knoellp/owui-research/internal/fetch"
 	"github.com/knoellp/owui-research/internal/obs"
+	"github.com/knoellp/owui-research/internal/security"
+	"github.com/knoellp/owui-research/internal/store"
 )
 
 // Set at build time with -ldflags.
@@ -28,6 +33,7 @@ var (
 const (
 	shutdownTimeout    = 10 * time.Second
 	healthcheckTimeout = 3 * time.Second
+	sweepInterval      = 10 * time.Minute
 )
 
 func main() {
@@ -71,17 +77,19 @@ func serve(ctx context.Context, environ []string, stdout io.Writer) error {
 		log.ErrorContext(ctx, "cannot create the data directory", "error", err)
 	}
 
+	handler, st, err := build(cfg, log)
+	if err != nil {
+		return err
+	}
+	go sweep(ctx, st)
+
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", cfg.ListenAddr)
 	if err != nil {
 		return err
 	}
 	srv := &http.Server{
-		Handler: obs.Middleware(log, api.New(api.Options{
-			Build:   api.Build{Version: version, Commit: commit},
-			DataDir: cfg.DataDir,
-			Log:     log,
-		})),
+		Handler:           obs.Middleware(log, handler),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      cfg.RequestDeadline + 30*time.Second,
@@ -107,6 +115,57 @@ func serve(ctx context.Context, environ []string, stdout io.Writer) error {
 	}
 	log.Info("stopped")
 	return nil
+}
+
+// build wires the components.
+func build(cfg *config.Config, log *slog.Logger) (http.Handler, *store.Store, error) {
+	st, err := store.Open(store.Options{
+		Dir: cfg.DataDir, MaxBytes: cfg.StoreMaxBytes, MemoryBytes: cfg.CacheMemoryBytes,
+		TTL: cfg.TTLDefault, TTLPinned: cfg.TTLPinned, Log: log,
+	})
+	if err != nil {
+		if st == nil {
+			return nil, nil, err
+		}
+		log.Error("cannot use the data directory; nothing will be stored", "error", err)
+	}
+	var metrics *obs.Metrics
+	if cfg.MetricsEnabled {
+		metrics = obs.NewMetrics()
+		metrics.Gauge("owui_research_store_sources", "Stored sources.", func() float64 { n, _ := st.Stats(); return float64(n) })
+		metrics.Gauge("owui_research_store_bytes", "Size of the stored sources on disk.", func() float64 { _, n := st.Stats(); return float64(n) })
+	}
+	userAgent := cfg.UserAgent
+	if userAgent == "" {
+		userAgent = "owui-research/" + version + " (+https://github.com/knoellp/owui-research)"
+	}
+	guard := security.NewGuard(cfg.AllowPrivateTargets, cfg.ExtraBlockedCIDRs, nil)
+	client := fetch.New(fetch.Options{
+		Guard: guard, ProxyURL: cfg.EgressProxyURL, Timeout: cfg.FetchTimeout, QueueTimeout: cfg.RequestDeadline,
+		MaxBytes: cfg.MaxDownloadBytes, MaxRedirects: cfg.MaxRedirects, HostRPS: cfg.HostRPS, UserAgent: userAgent,
+	})
+	loader := &api.Loader{
+		Key:    cfg.LoaderAPIKey,
+		Engine: &engine.Engine{Guard: guard, Fetch: client, Store: st, Fresh: cfg.CacheFresh, Log: log},
+		Budget: cfg.BudgetFetchChars, Concurrency: cfg.Concurrency, Deadline: cfg.RequestDeadline,
+		Metrics: metrics, FetchLog: &obs.FetchLog{Dir: filepath.Join(cfg.DataDir, "log"), Log: log}, Log: log,
+	}
+	return api.New(api.Options{
+		Build: api.Build{Version: version, Commit: commit}, DataDir: cfg.DataDir, Log: log, Loader: loader, Metrics: metrics,
+	}), st, nil
+}
+
+func sweep(ctx context.Context, st *store.Store) {
+	t := time.NewTicker(sweepInterval)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			st.Sweep()
+		}
+	}
 }
 
 // healthcheck asks the local server whether it is ready. The image has no
