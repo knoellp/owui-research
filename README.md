@@ -89,6 +89,14 @@ TOOL_SERVER_CONNECTIONS='[{"type": "openapi", "url": "http://owui-research:8080"
 
 The headers tell the service who is asking, so that a source belonging to one user stays closed to others.
 
+If **Tool Search** is on in Open WebUI (Admin Settings > Features > Tools, or `ENABLE_TOOL_SEARCH`; off by default), it withholds tools with long definitions, these four included, until the model searches for them. A model may then use other tools instead. Add the four to **Always Loaded Tools**, next to the entries that are already there:
+
+```
+search_science, search_hub, find_in_source, read_source
+```
+
+The matching variable is `TOOL_SEARCH_ALWAYS_LOADED`. The definitions take about 1,100 tokens per request.
+
 ### 3. Saving sources (optional)
 
 `save_source` puts a fetched source into a knowledge base of the user who asks, by default "Research Inbox". Each user gets an own one. The model can only save what was fetched before, not text of its own.
