@@ -19,7 +19,9 @@ Open WebUI's own web loader often hands the model little or nothing: JSON and XM
 
 ## Quick start
 
-`compose.yaml`:
+You need Docker with Compose and a running Open WebUI. There is nothing to build: the image is public on the [GitHub Container Registry](https://github.com/knoellp/owui-research/pkgs/container/owui-research), for `amd64` and `arm64`, and needs no login.
+
+Create an empty folder with this `compose.yaml`:
 
 ```yaml
 services:
@@ -51,7 +53,27 @@ printf 'RESEARCH_LOADER_API_KEY=%s\nRESEARCH_TOOLS_API_KEY=%s\n' "$(openssl rand
 docker compose up -d
 ```
 
-Do not publish the port; only Open WebUI needs to reach the service. To build from source instead, copy `.env.example` to `.env`, edit it, and run `docker compose --env-file .env -f deploy/compose.yaml up -d --build`. For Dokploy see [docs/deploy-dokploy.md](docs/deploy-dokploy.md). If Open WebUI runs on another host, or if the service must not have a route to your local network, see [docs/deploy-isolated.md](docs/deploy-isolated.md).
+Then connect it in Open WebUI, see [below](#set-up-open-webui). Do not publish the port; only Open WebUI needs to reach the service.
+
+### Versions and updates
+
+| Tag | Content |
+|---|---|
+| `latest` | the newest release |
+| `0.3.1`, `v0.3.1` | exactly this release; recommended if you want to decide about updates yourself |
+
+The [changelog](CHANGELOG.md) lists what changed. To update, set the new version in `compose.yaml` if you use a fixed one, then:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+If an update adds or changes tools, save the connection in Open WebUI again. It keeps the old list of tools until then.
+
+### Other ways to install
+
+To build from source instead, copy `.env.example` to `.env`, edit it, and run `docker compose --env-file .env -f deploy/compose.yaml up -d --build`. For Dokploy see [docs/deploy-dokploy.md](docs/deploy-dokploy.md). If Open WebUI runs on another host, or if the service must not have a route to your local network, see [docs/deploy-isolated.md](docs/deploy-isolated.md).
 
 ## Set up Open WebUI
 
