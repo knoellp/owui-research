@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-01
+
 ### Added
 
 - `search_places`: search in Google Maps. For private use only, and off unless `RESEARCH_GOOGLE_MAPS_PRIVATE_USE=true` is set.
