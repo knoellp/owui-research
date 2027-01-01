@@ -1,5 +1,7 @@
 # owui-research
 
+![owui-research: research tools for Open WebUI](assets/banner.png)
+
 A Go service that gives [Open WebUI](https://github.com/open-webui/open-webui) reliable access to external information: an external web loader, a store for fetched sources, and an OpenAPI tool server.
 
 Open WebUI's own web loader often hands the model little or nothing: JSON and XML lose their structure, long content is cut in the middle, and failed requests arrive as empty text. This service returns structured data intact, splits long content into parts that stay valid, explains every failure, and lets the model search and read a source instead of loading all of it.
