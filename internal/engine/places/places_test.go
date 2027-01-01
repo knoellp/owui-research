@@ -68,14 +68,18 @@ func bakery(name string, rating float64) []any {
 		11: name, 13: []any{"Bakery", "Café"}, 78: "ChIJexample",
 		178: []any{[]any{"030 123456"}},
 		203: []any{
-			[]any{[]any{"Friday", 5, nil, []any{[]any{"07:00–12:00"}, []any{"14:00–18:00"}}}, []any{"Saturday", 6, nil, []any{[]any{"Closed"}}}},
+			[]any{
+				[]any{"Friday", 5, []any{2027, 1, 1}, []any{[]any{"Closed"}}, 1, 2, []any{"Holiday hours", "New Year", 1}},
+				[]any{"Saturday", 6, []any{2027, 1, 2}, []any{[]any{"07:00–12:00"}, []any{"14:00–18:00"}}},
+				[]any{"Wednesday", 3, []any{2027, 1, 6}, []any{[]any{"07:00–12:00"}}, 0, 1, []any{"Hours may not apply", "Epiphany", 2}},
+			},
 			array(values{4: []any{"Open\u00a0· Closes 18:00"}}),
 		},
 	})
 }
 
 func TestSearch(t *testing.T) {
-	f := &fake{body: answer(t, bakery("Good Bread", 4.6), bakery("Old Bread", 3.1), array(values{11: "New", 88: []any{"CLOSED"}}))}
+	f := &fake{body: answer(t, bakery("Good Bread", 4.6), bakery("Old Bread", 3.1), array(values{11: "Gone", 23: 1, 88: []any{"GESCHLOSSEN"}}))}
 	m := &Maps{Fetch: f}
 	r, err := m.Search(t.Context(), Query{Text: " bakery in Example Town ", Language: "de"})
 	if err != nil {
@@ -92,10 +96,13 @@ func TestSearch(t *testing.T) {
 	if p.Name != "Good Bread" || p.Rating != 4.6 || p.Reviews != 213 || p.Address != "Example Street 1, 12345 Example Town" ||
 		p.Phone != "030 123456" || p.Website != "https://bakery.example/?a=b" || p.Status != "Open · Closes 18:00" ||
 		!strings.Contains(p.MapsURL, "query_place_id=ChIJexample") || !slices.Equal(p.Categories, []string{"Bakery", "Café"}) ||
-		!slices.Equal(p.Hours, []string{"Friday: 07:00–12:00, 14:00–18:00", "Saturday: Closed"}) {
+		!slices.Equal(p.Hours, []string{
+			"Friday 2027-01-01 (New Year): Closed", "Saturday 2027-01-02: 07:00–12:00, 14:00–18:00",
+			"Wednesday 2027-01-06 (Epiphany, hours may differ): 07:00–12:00",
+		}) {
 		t.Errorf("%+v", p)
 	}
-	if r.Places[2].Status != "CLOSED" {
+	if !strings.HasPrefix(r.Places[2].Status, "closed permanently") {
 		t.Errorf("%+v", r.Places[2])
 	}
 
@@ -115,6 +122,29 @@ func TestSearch(t *testing.T) {
 	r, err = m.Search(t.Context(), Query{Text: "nothing"})
 	if err != nil || r.Places == nil || len(r.Places) != 0 || !strings.Contains(r.Note, "nothing found") {
 		t.Errorf("empty: %+v %v", r, err)
+	}
+}
+
+// Other notes stand where the status is expected.
+func TestNoStatus(t *testing.T) {
+	f := &fake{body: answer(t,
+		array(values{11: "Café", 88: []any{"Dogs allowed"}}),
+		array(values{11: "Hotel", 203: []any{nil, array(values{4: []any{"111 €"}})}}))}
+	r, err := (&Maps{Fetch: f}).Search(t.Context(), Query{Text: "x"})
+	if err != nil || len(r.Places) != 2 || r.Places[0].Status != "" || r.Places[1].Status != "" {
+		t.Errorf("%+v %v", r, err)
+	}
+}
+
+// A search for a name has its only hit where a list has its header.
+func TestSinglePlace(t *testing.T) {
+	b, err := json.Marshal([]any{[]any{"good bread", []any{array(values{14: bakery("Good Bread", 4.6)})}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := (&Maps{Fetch: &fake{body: ")]}'\n" + string(b)}}).Search(t.Context(), Query{Text: "Good Bread"})
+	if err != nil || len(r.Places) != 1 || r.Places[0].Name != "Good Bread" {
+		t.Errorf("%+v %v", r, err)
 	}
 }
 

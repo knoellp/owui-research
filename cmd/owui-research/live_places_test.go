@@ -30,4 +30,11 @@ func TestLivePlaces(t *testing.T) {
 		}
 	}
 	t.Logf("%+v", r.Places[0])
+	first := r.Places[0]
+	r.Places = nil
+	startLive(t).post(t, "/tools/search_places", map[string]any{"query": first.Name + ", " + first.Address, "language": "de"}, &r)
+	if r.Error != nil || len(r.Places) == 0 || len(r.Places[0].Hours) == 0 {
+		t.Errorf("search for one place: %+v", r)
+	}
+	t.Logf("%d: %+v", len(r.Places), r.Places)
 }

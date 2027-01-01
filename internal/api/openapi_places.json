@@ -3,7 +3,7 @@
     "post": {
       "operationId": "search_places",
       "summary": "Search places in Google Maps",
-      "description": "Search shops, restaurants, doctors, sights and other places in Google Maps. Returns rating, number of reviews, address, phone, website and opening hours, but no review texts. Always name the town in the query. Use it for places only, not for general web searches. Open a website with fetch_url for details.",
+      "description": "Search shops, restaurants, doctors, sights and other places in Google Maps. Returns rating, number of reviews, address, phone, website and opening hours, but no review texts. The hours are those of the given dates, with holidays marked; do not present them as regular hours. An address may name the city district instead of the quarter. Always name the town in the query. Use it for places only, not for general web searches. Open a website with fetch_url for details.",
       "requestBody": {
         "required": true,
         "content": {

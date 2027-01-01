@@ -202,7 +202,9 @@ func parse(body []byte) ([]Place, error) {
 	}
 	items, _ := at[[]any](data, 0, 1)
 	var out []Place
-	for _, item := range items[min(1, len(items)):] { // the first one describes the search
+	// In a list the first entry describes the search. A search that matches
+	// exactly one place has that place as its only entry.
+	for _, item := range items {
 		b, ok := at[[]any](item, 14)
 		if !ok {
 			continue
@@ -228,11 +230,13 @@ func place(b any) Place {
 	p.Phone, _ = at[string](b, 178, 0, 0)
 	site, _ := at[string](b, 7, 0)
 	p.Website = website(site)
-	if p.Status, _ = at[string](b, 203, 1, 4, 0); p.Status == "" {
-		p.Status, _ = at[string](b, 88, 0) // closed for good
-	}
-	p.Status = strings.ReplaceAll(p.Status, "\u00a0", " ")
 	days, _ := at[[]any](b, 203, 0)
+	if closed, _ := at[float64](b, 23); closed == 1 {
+		p.Status = "closed permanently or until further notice"
+	} else if len(days) > 0 { // without hours this is something else, such as the price of a hotel
+		p.Status, _ = at[string](b, 203, 1, 4, 0)
+		p.Status = strings.ReplaceAll(p.Status, "\u00a0", " ")
+	}
 	for _, d := range days {
 		name, _ := at[string](d, 0)
 		slots, _ := at[[]any](d, 3)
@@ -243,13 +247,32 @@ func place(b any) Place {
 			}
 		}
 		if name != "" && len(times) > 0 {
-			p.Hours = append(p.Hours, name+": "+strings.Join(times, ", "))
+			p.Hours = append(p.Hours, name+date(d)+": "+strings.Join(times, ", "))
 		}
 	}
 	if id, _ := at[string](b, 78); id != "" {
 		p.MapsURL = "https://www.google.com/maps/search/?" + url.Values{"api": {"1"}, "query": {p.Name}, "query_place_id": {id}}.Encode()
 	}
 	return p
+}
+
+// date returns the date of a day and its holiday. The hours are those of this
+// date, so a holiday must not be mistaken for the regular closing day.
+func date(day any) string {
+	var s string
+	y, _ := at[float64](day, 2, 0)
+	m, _ := at[float64](day, 2, 1)
+	d, ok := at[float64](day, 2, 2)
+	if ok {
+		s = fmt.Sprintf(" %04d-%02d-%02d", int(y), int(m), int(d))
+	}
+	if holiday, _ := at[string](day, 6, 1); holiday != "" {
+		if kind, _ := at[float64](day, 6, 2); kind != 1 {
+			holiday += ", hours may differ"
+		}
+		s += " (" + holiday + ")"
+	}
+	return s
 }
 
 // website unpacks the address from a link through google.com.
