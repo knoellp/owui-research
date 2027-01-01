@@ -48,7 +48,7 @@ printf 'RESEARCH_LOADER_API_KEY=%s\nRESEARCH_TOOLS_API_KEY=%s\n' "$(openssl rand
 docker compose up -d
 ```
 
-Do not publish the port; only Open WebUI needs to reach the service. To build from source instead, copy `.env.example` to `.env`, edit it, and run `docker compose --env-file .env -f deploy/compose.yaml up -d --build`. For Dokploy see [docs/deploy-dokploy.md](docs/deploy-dokploy.md).
+Do not publish the port; only Open WebUI needs to reach the service. To build from source instead, copy `.env.example` to `.env`, edit it, and run `docker compose --env-file .env -f deploy/compose.yaml up -d --build`. For Dokploy see [docs/deploy-dokploy.md](docs/deploy-dokploy.md). If Open WebUI runs on another host, or if the service must not have a route to your local network, see [docs/deploy-isolated.md](docs/deploy-isolated.md).
 
 ## Set up Open WebUI
 

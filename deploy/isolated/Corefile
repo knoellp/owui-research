@@ -1,0 +1,6 @@
+. {
+    # Public resolvers, so that names of the local network stay unknown.
+    forward . 1.1.1.1 9.9.9.9
+    cache 300
+    errors
+}

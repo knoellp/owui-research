@@ -1,0 +1,76 @@
+# owui-research without a route to the local network, the host or the internet.
+# It gets out only through squid, which refuses private targets. Needs Docker
+# Engine 28.0 or later. See docs/deploy-isolated.md.
+name: owui-research-isolated
+
+x-common: &common
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  owui-research:
+    <<: *common
+    image: ghcr.io/knoellp/owui-research:latest
+    env_file: .env
+    environment:
+      RESEARCH_EGRESS_PROXY_URL: http://172.30.250.2:3128
+    volumes:
+      - data:/data
+      # Docker's own DNS does not forward from networks without a way out.
+      - ./resolv.conf:/etc/resolv.conf:ro
+    networks: [egress, api]
+    depends_on: [squid, dns]
+    mem_limit: 1g
+    pids_limit: 256
+
+  squid:
+    <<: *common
+    image: ubuntu/squid:latest
+    user: "13:13" # proxy
+    entrypoint: ["/usr/sbin/squid"]
+    command: ["-N", "-d1", "-f", "/etc/squid/research.conf"]
+    volumes: ["./squid.conf:/etc/squid/research.conf:ro"]
+    tmpfs: [/tmp, /run, /var/spool/squid, /var/log/squid]
+    networks:
+      egress: {ipv4_address: 172.30.250.2}
+      internet:
+    sysctls: &no-ipv6 # devices in a local network often have public IPv6 addresses
+      net.ipv6.conf.all.disable_ipv6: "1"
+      net.ipv6.conf.default.disable_ipv6: "1"
+    mem_limit: 512m
+    pids_limit: 128
+
+  dns:
+    <<: *common
+    image: coredns/coredns:latest
+    cap_add: [NET_BIND_SERVICE]
+    command: ["-conf", "/Corefile"]
+    volumes: ["./Corefile:/Corefile:ro"]
+    networks:
+      egress: {ipv4_address: 172.30.250.3}
+      internet:
+    sysctls: *no-ipv6
+    mem_limit: 128m
+    pids_limit: 128
+
+volumes:
+  data:
+
+networks:
+  egress:
+    internal: true
+    driver_opts: &isolated
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+    ipam:
+      config: [{subnet: 172.30.250.0/28}]
+  # Attach Open WebUI to this network if it runs on the same host.
+  api:
+    name: owui-research-api
+    internal: true
+    driver_opts: *isolated
+  internet:
