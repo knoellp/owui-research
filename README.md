@@ -53,7 +53,12 @@ printf 'RESEARCH_LOADER_API_KEY=%s\nRESEARCH_TOOLS_API_KEY=%s\n' "$(openssl rand
 docker compose up -d
 ```
 
-Then connect it in Open WebUI, see [below](#set-up-open-webui). Do not publish the port; only Open WebUI needs to reach the service.
+Then connect it in Open WebUI, see [below](#set-up-open-webui).
+
+> [!WARNING]
+> **Never make the port of this service reachable from the internet.** Do not add `ports:` to the `compose.yaml`, and do not give the service a domain or a reverse proxy. Only Open WebUI needs to reach it, through the Docker network.
+>
+> The service speaks plain HTTP and fetches any public page for whoever has a key. A published port often stays open even with a host firewall such as `ufw`, because Docker sets its own rules. If Open WebUI runs on another host, connect the two through a VPN, see [docs/deploy-isolated.md](docs/deploy-isolated.md).
 
 ### Versions and updates
 
@@ -264,6 +269,7 @@ Every result names a `cite_url`. Errors are returned with HTTP 200 as `{"error":
 
 ## Security
 
+- Never make the port reachable from the internet. The keys are a second barrier, not a replacement for a closed port.
 - Every target is checked when the connection is opened, after redirects too. Private, local and other non-public addresses are refused.
 - Do not set `RESEARCH_ALLOW_PRIVATE_TARGETS` in production. With an outbound proxy, the proxy has to refuse private targets.
 - Fetched content is marked as untrusted, which does not rule out prompt injection.
