@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2027-01-01
+
 ### Fixed
 
 - `search_places` finds a place that is the only match, for example in a search for its name.
