@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- README: rules for the system prompt, with an example.
+
 ## [0.3.1] - 2027-01-01
 
 ### Fixed
