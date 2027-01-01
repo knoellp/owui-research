@@ -184,13 +184,14 @@ func TestNotices(t *testing.T) {
 	c := mustLoad(t,
 		"RESEARCH_TYPO=hunter2",
 		"RESEARCH_PROCESS_API_KEY=hunter2",
+		"RESEARCH_GOOGLE_MAPS_PRIVATE_USE=true",
 		"RESEARCH_ALLOW_PRIVATE_TARGETS=true",
 		"RESEARCH_DOCKER_NETWORK=owui",
 	)
 	all := strings.Join(c.Notices, "\n")
 	for _, want := range []string{
 		"tool API disabled", "save_source disabled", "RESEARCH_ALLOW_PRIVATE_TARGETS",
-		"unknown variables ignored: RESEARCH_TYPO", "/process disabled",
+		"unknown variables ignored: RESEARCH_TYPO", "/process disabled", "search_places disabled",
 	} {
 		if !strings.Contains(all, want) {
 			t.Errorf("missing notice %q in:\n%s", want, all)

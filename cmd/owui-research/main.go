@@ -21,6 +21,7 @@ import (
 	"github.com/knoellp/owui-research/internal/engine"
 	"github.com/knoellp/owui-research/internal/engine/docling"
 	"github.com/knoellp/owui-research/internal/engine/hub"
+	"github.com/knoellp/owui-research/internal/engine/places"
 	"github.com/knoellp/owui-research/internal/engine/science"
 	"github.com/knoellp/owui-research/internal/engine/web"
 	"github.com/knoellp/owui-research/internal/fetch"
@@ -205,6 +206,9 @@ func build(cfg *config.Config, log *slog.Logger) (http.Handler, *store.Store, er
 			MaxMatches: cfg.FindMaxMatches, Science: searchers, Hub: []hub.Searcher{gitHub, gitLab, forgejo, huggingFace, dockerHub}, Repos: repos, Deadline: cfg.RequestDeadline, Metrics: metrics, Log: log,
 		}
 	}
+	if tools != nil && cfg.GoogleMaps {
+		tools.Places = &places.Maps{Fetch: client} // without retries
+	}
 	var write *api.Write
 	if cfg.OpenWebUIBaseURL != nil && cfg.WriteSharedSecret != "" {
 		saver, err := save.New(save.Options{
@@ -223,7 +227,7 @@ func build(cfg *config.Config, log *slog.Logger) (http.Handler, *store.Store, er
 
 // hostRates are the documented limits of the APIs.
 func hostRates(cfg *config.Config) map[string]float64 {
-	rates := map[string]float64{science.NCBIHost: science.NCBIRate, science.CrossrefHost: science.CrossrefRate}
+	rates := map[string]float64{science.NCBIHost: science.NCBIRate, science.CrossrefHost: science.CrossrefRate, places.Host: places.Rate}
 	if cfg.NCBIAPIKey != "" {
 		rates[science.NCBIHost] = science.NCBIRateWithKey
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/knoellp/owui-research/internal/config"
 	"github.com/knoellp/owui-research/internal/core"
 	"github.com/knoellp/owui-research/internal/engine/hub"
+	"github.com/knoellp/owui-research/internal/engine/places"
 	"github.com/knoellp/owui-research/internal/engine/science"
 	"github.com/knoellp/owui-research/internal/obs"
 	"github.com/knoellp/owui-research/internal/reader"
@@ -57,6 +58,7 @@ type Tools struct {
 	Science    []science.Searcher    // the first one is the default
 	Hub        []hub.Searcher        // the first one is the default
 	Repos      map[string]Repository // by host
+	Places     *places.Maps          // nil disables search_places
 	Deadline   time.Duration
 	Metrics    *obs.Metrics
 	Log        *slog.Logger
@@ -70,12 +72,16 @@ type tool struct {
 }
 
 func (t *Tools) tools() map[string]tool {
-	return map[string]tool{
+	tools := map[string]tool{
 		"read_source":    newTool(t.readSource),
 		"find_in_source": newTool(t.findInSource),
 		"search_science": newTool(t.searchScience),
 		"search_hub":     newTool(t.searchHub),
 	}
+	if t.Places != nil {
+		tools["search_places"] = newTool(t.searchPlaces)
+	}
+	return tools
 }
 
 func newTool[In, Out any](f func(context.Context, core.Principal, In) (*Out, error)) tool {
@@ -111,12 +117,13 @@ func decodeArgs(args []byte, in any) error {
 
 // register adds the routes.
 func (t *Tools) register(mux *http.ServeMux) {
+	document := t.document()
 	mux.HandleFunc("GET /openapi.json", func(w http.ResponseWriter, r *http.Request) {
 		if !t.allow(w, r) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(openAPI)
+		_, _ = w.Write(document)
 	})
 	for name, tl := range t.tools() {
 		mux.HandleFunc("POST /tools/"+name, func(w http.ResponseWriter, r *http.Request) {

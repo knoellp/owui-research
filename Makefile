@@ -58,6 +58,7 @@ e2e: cache ## end-to-end tests with Open WebUI (run "make docker" first)
 
 test-live: cache ## tests against the real services (needs network, uses RESEARCH_*_KEY and _TOKEN if set)
 	$(RUN) -e RESEARCH_NCBI_API_KEY -e RESEARCH_GITHUB_TOKEN -e RESEARCH_GITLAB_TOKEN -e RESEARCH_HF_TOKEN -e RESEARCH_OPENALEX_API_KEY \
+		-e RESEARCH_GOOGLE_MAPS_PRIVATE_USE \
 		$(GO_IMAGE) go test -tags live -count=1 -run Live -v ./cmd/owui-research
 
 fuzz: cache ## run every fuzz test for 20 seconds
@@ -66,6 +67,7 @@ fuzz: cache ## run every fuzz test for 20 seconds
 	$(RUN) $(GO_IMAGE) go test ./internal/shape -run '^$$' -fuzz FuzzSplit -fuzztime 20s -fuzzminimizetime 10x
 	$(RUN) $(GO_IMAGE) go test ./internal/engine/web -run '^$$' -fuzz FuzzExtract -fuzztime 20s -fuzzminimizetime 10x
 	$(RUN) $(GO_IMAGE) go test ./internal/reader -run '^$$' -fuzz FuzzReader -fuzztime 20s -fuzzminimizetime 10x
+	$(RUN) $(GO_IMAGE) go test ./internal/engine/places -run '^$$' -fuzz FuzzParse -fuzztime 20s -fuzzminimizetime 10x
 
 tidy: cache ## update go.mod and go.sum
 	$(RUN) $(GO_IMAGE) go mod tidy

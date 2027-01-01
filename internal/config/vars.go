@@ -58,6 +58,7 @@ var Vars = []Var{
 	{Name: "RESEARCH_HF_TOKEN", Secret: true},
 	{Name: "RESEARCH_GITLAB_BASE_URL", Default: "https://gitlab.com"},
 	{Name: "RESEARCH_FORGEJO_BASE_URL", Default: "https://codeberg.org"},
+	{Name: "RESEARCH_GOOGLE_MAPS_PRIVATE_USE", Default: "false"},
 	{Name: "RESEARCH_SNAPSHOT_MAX_BYTES", Default: "209715200"},
 	{Name: "RESEARCH_SNAPSHOT_MAX_FILES", Default: "50000"},
 	{Name: "RESEARCH_OPENWEBUI_BASE_URL"},

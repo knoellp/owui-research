@@ -86,6 +86,7 @@ type Config struct {
 	HFToken           Secret
 	GitLabBaseURL     *url.URL
 	ForgejoBaseURL    *url.URL
+	GoogleMaps        bool
 	SnapshotMaxBytes  int64
 	SnapshotMaxFiles  int
 	OpenWebUIBaseURL  *url.URL
@@ -149,6 +150,7 @@ func Load(environ []string) (*Config, error) {
 		HFToken:           l.secret("RESEARCH_HF_TOKEN"),
 		GitLabBaseURL:     l.url("RESEARCH_GITLAB_BASE_URL"),
 		ForgejoBaseURL:    l.url("RESEARCH_FORGEJO_BASE_URL"),
+		GoogleMaps:        l.bool("RESEARCH_GOOGLE_MAPS_PRIVATE_USE"),
 		SnapshotMaxBytes:  l.int64("RESEARCH_SNAPSHOT_MAX_BYTES", 1),
 		SnapshotMaxFiles:  l.int("RESEARCH_SNAPSHOT_MAX_FILES", 1),
 		OpenWebUIBaseURL:  l.url("RESEARCH_OPENWEBUI_BASE_URL"),
@@ -202,6 +204,13 @@ func (c *Config) addNotices(l *loader) {
 	}
 	if c.ProcessAPIKey != "" && c.DoclingURL == nil {
 		c.Notices = append(c.Notices, "/process disabled: RESEARCH_PROCESS_API_KEY needs RESEARCH_DOCLING_URL")
+	}
+	switch {
+	case c.GoogleMaps && c.ToolsAPIKey == "":
+		c.Notices = append(c.Notices, "search_places disabled: RESEARCH_GOOGLE_MAPS_PRIVATE_USE needs RESEARCH_TOOLS_API_KEY")
+	case c.GoogleMaps:
+		c.Notices = append(c.Notices,
+			"search_places enabled: for private use only; the terms of Google forbid automated extraction, and you are responsible for the use")
 	}
 	if c.AllowPrivateTargets {
 		c.Notices = append(c.Notices,

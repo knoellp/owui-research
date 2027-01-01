@@ -10,6 +10,7 @@ Open WebUI's own web loader often hands the model little or nothing: JSON and XM
 - **Documents**: PDF and Office files as Markdown with page numbers, through docling-serve (optional).
 - **Tools** `read_source` and `find_in_source` for sources that are already fetched, including all files of a repository.
 - **Saving** with `save_source` in a knowledge base that belongs to the user (optional).
+- **Places** in Google Maps with `search_places` (off by default, [for private use only](#google-maps-private-use-only)).
 - One static binary in one container. No database, no model calls, no telemetry.
 
 **Status:** early, but usable.
@@ -122,6 +123,25 @@ Use a model with native function calling (the default in v0.14; `legacy` does no
 
 Open WebUI sends all earlier tool results again with every model call, in later turns too. With a small context window, lower `RESEARCH_BUDGET_FETCH_CHARS`.
 
+### Google Maps (private use only)
+
+`search_places` finds shops, restaurants, doctors and other places in Google Maps, with rating, address, phone, website and opening hours. It is off. To enable it, set:
+
+```
+RESEARCH_GOOGLE_MAPS_PRIVATE_USE=true
+```
+
+> **For private use only. Read this before you enable it:**
+>
+> - It is not an official API. It reads the answers that the Google Maps website uses itself, without a key.
+> - The terms of Google forbid automated extraction, private use included. By setting the variable you take the responsibility. For anything else than occasional private searches, use the official [Places API](https://developers.google.com/maps/documentation/places/web-service/overview).
+> - Google may block your IP address or show captchas, also for others in your network.
+> - It stops working whenever Google changes the format. The tool then reports an error.
+
+The service sends its own user agent, at most one request every two seconds and 200 a day. If Google refuses a request, the tool pauses for an hour; it does not try to get around that. Results are neither stored nor logged by this service, and review texts are left out. Open WebUI keeps the results in the chat.
+
+The tool appears in the tool server of step 2, so there is no second connection to add. With Tool Search, also add `search_places` to the always loaded tools.
+
 ## Configuration
 
 Environment variables only; `RESEARCH_LOADER_API_KEY` is the only required one. [`.env.example`](.env.example) lists all of them with their defaults. Invalid values stop the start with a message that names every affected variable.
@@ -214,6 +234,7 @@ With `RESEARCH_TOOLS_API_KEY` set, the service is also an OpenAPI tool server:
 | `find_in_source` | Search in a fetched source and get locators for `read_source` |
 | `search_science` | Search PubMed, Europe PMC, Crossref or OpenAlex, with filters for type and year; the syntax of the database passes through unchanged |
 | `search_hub` | Search repositories, code and issues on GitHub, GitLab and Codeberg, or models, datasets and spaces on Hugging Face |
+| `search_places` | Search places in Google Maps; only if enabled, [for private use only](#google-maps-private-use-only) |
 
 Every result names a `cite_url`. Errors are returned with HTTP 200 as `{"error": {"code": ..., "message": ..., "retryable": ...}}`, because Open WebUI drops the explanation otherwise.
 

@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `search_places`: search in Google Maps. For private use only, and off unless `RESEARCH_GOOGLE_MAPS_PRIVATE_USE=true` is set.
 - `deploy/isolated` and `docs/deploy-isolated.md`: a setup without a route to the local network, also for an Open WebUI on another host.
 
 ### Changed
