@@ -50,6 +50,9 @@ External facts this project relies on. Open items must be checked against the pr
 | Open WebUI 0.14.3 sends files to an external document loader with `PUT /process`. `{{USER_ID}}` and `{{FILE_ID}}` in its custom headers are filled for uploads and empty for documents opened with `fetch_url`. | `retrieval/loaders`, `routers/retrieval.py`; `make e2e` | 2026-12-31 |
 | Open WebUI counts `metadata.page` from 0 and links citations of a file to that page. | `CitationModal.svelte` at tag v0.14.3 | 2026-12-31 |
 
+| MCP 2026-07-28 has no sessions and no `initialize`; older clients still send it. The Go SDK v1.9.1 serves both. | specification changelog 2026-07-28; README of `modelcontextprotocol/go-sdk` | 2027-01-02 |
+| The MCP registry accepts images on ghcr.io and compares the label `io.modelcontextprotocol.server.name` with the name of the entry. | `package-types.mdx` in `modelcontextprotocol/registry` | 2027-01-02 |
+
 ## Decisions
 
 | Decision | Reason |
@@ -76,6 +79,8 @@ External facts this project relies on. Open items must be checked against the pr
 | `/write/openapi.json` can be read without a key. | Open WebUI sends none for this kind of connection, and the document is public anyway. |
 | Saving compares the owner of the uploaded file with `X-Research-User`. | A wrongly configured connection must not mix up users. |
 | Already saved content is recognised from a journal of this service, not by asking Open WebUI. | It needs no further endpoint with the user's token. |
+| The MCP server uses the official Go SDK (Apache-2.0 and MIT, pure Go). | It follows a protocol that changed a lot in 2026 and keeps older clients working. |
+| MCP calls have no user and read public sources only. | A client could claim to be anyone. |
 | With a proxy, a host that cannot be resolved locally is refused. | Otherwise the address check would be skipped. |
 
 ## Open

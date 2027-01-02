@@ -45,6 +45,7 @@ type Config struct {
 	ListenAddr     string
 	LoaderAPIKey   Secret
 	ToolsAPIKey    Secret
+	MCPAPIKey      Secret
 	DataDir        string
 	LogLevel       slog.Level
 	LogFormat      string
@@ -102,12 +103,19 @@ type Config struct {
 // Load reads the configuration from environ, a list in the format of
 // os.Environ. The returned error joins every problem found; it names variables
 // but never contains their values.
-func Load(environ []string) (*Config, error) {
+func Load(environ []string) (*Config, error) { return load(environ, false) }
+
+// LoadLocal reads the configuration for a server on standard input and output.
+// It has no HTTP endpoints, so it needs no keys for them.
+func LoadLocal(environ []string) (*Config, error) { return load(environ, true) }
+
+func load(environ []string, local bool) (*Config, error) {
 	l := newLoader(environ)
 	c := &Config{
 		ListenAddr:     l.listenAddr("RESEARCH_LISTEN_ADDR"),
 		LoaderAPIKey:   l.secret("RESEARCH_LOADER_API_KEY"),
 		ToolsAPIKey:    l.secret("RESEARCH_TOOLS_API_KEY"),
+		MCPAPIKey:      l.secret("RESEARCH_MCP_API_KEY"),
 		DataDir:        l.get("RESEARCH_DATA_DIR"),
 		LogLevel:       l.logLevel("RESEARCH_LOG_LEVEL"),
 		LogFormat:      l.oneOf("RESEARCH_LOG_FORMAT", "json", "text"),
@@ -159,7 +167,7 @@ func Load(environ []string) (*Config, error) {
 		SaveMaxPerChat:    l.int("RESEARCH_SAVE_MAX_PER_CHAT", 1),
 	}
 
-	if c.LoaderAPIKey == "" && !l.failed["RESEARCH_LOADER_API_KEY"] {
+	if !local && c.LoaderAPIKey == "" && !l.failed["RESEARCH_LOADER_API_KEY"] {
 		l.fail("RESEARCH_LOADER_API_KEY", "is required (or set RESEARCH_LOADER_API_KEY_FILE)")
 	}
 	if c.BudgetReadChars > c.BudgetReadMaxChars && !l.failed["RESEARCH_BUDGET_READ_MAX_CHARS"] {
@@ -170,7 +178,7 @@ func Load(environ []string) (*Config, error) {
 	}
 
 	c.resolveHTMLMode()
-	c.addNotices(l)
+	c.addNotices(l, local)
 	return c, nil
 }
 
@@ -194,7 +202,14 @@ func (c *Config) resolveHTMLMode() {
 	}
 }
 
-func (c *Config) addNotices(l *loader) {
+func (c *Config) addNotices(l *loader, local bool) {
+	if !local {
+		c.addEndpointNotices()
+	}
+	c.addGeneralNotices(l, local)
+}
+
+func (c *Config) addEndpointNotices() {
 	if c.ToolsAPIKey == "" {
 		c.Notices = append(c.Notices, "tool API disabled: RESEARCH_TOOLS_API_KEY is not set")
 	}
@@ -205,9 +220,12 @@ func (c *Config) addNotices(l *loader) {
 	if c.ProcessAPIKey != "" && c.DoclingURL == nil {
 		c.Notices = append(c.Notices, "/process disabled: RESEARCH_PROCESS_API_KEY needs RESEARCH_DOCLING_URL")
 	}
+}
+
+func (c *Config) addGeneralNotices(l *loader, local bool) {
 	switch {
-	case c.GoogleMaps && c.ToolsAPIKey == "":
-		c.Notices = append(c.Notices, "search_places disabled: RESEARCH_GOOGLE_MAPS_PRIVATE_USE needs RESEARCH_TOOLS_API_KEY")
+	case c.GoogleMaps && !local && c.ToolsAPIKey == "" && c.MCPAPIKey == "":
+		c.Notices = append(c.Notices, "search_places disabled: RESEARCH_GOOGLE_MAPS_PRIVATE_USE needs RESEARCH_TOOLS_API_KEY or RESEARCH_MCP_API_KEY")
 	case c.GoogleMaps:
 		c.Notices = append(c.Notices,
 			"search_places enabled: for private use only; the terms of Google forbid automated extraction, and you are responsible for the use")

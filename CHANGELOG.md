@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- MCP server with the same tools and `fetch_url`: on standard input and output with the command `mcp`, or at `/mcp` if `RESEARCH_MCP_API_KEY` is set.
+
 ### Changed
 
 - README: rules for the system prompt, with an example.

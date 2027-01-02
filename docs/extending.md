@@ -9,6 +9,10 @@ Four small interfaces cover most additions. All of them work with `core.Source`,
 | search another kind of platform | `hub.Searcher` | `Hub` |
 | support a code platform with repositories | `hub.Provider` and `hub.Searcher` | the list of providers |
 
+A new searcher needs no new tool: it becomes another value of `source` in `search_science` or of `host` in `search_hub`. Add the value to the description of that parameter in `internal/api/openapi.json`.
+
+A new tool is a function in `internal/api`, an entry in `Tools.tools` and its description in `internal/api/openapi.json`. The MCP server takes names, descriptions and parameters from that document, so the tool appears there as well.
+
 A new format of content is read by a function in `internal/reader`; `Read`, `Find` and `Overview` choose it by `Source.Format`.
 
 ## Rules

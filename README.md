@@ -2,7 +2,7 @@
 
 ![owui-research: research tools for Open WebUI](assets/banner.png)
 
-A Go service that gives [Open WebUI](https://github.com/open-webui/open-webui) reliable access to external information: an external web loader, a store for fetched sources, and an OpenAPI tool server.
+A Go service that gives [Open WebUI](https://github.com/open-webui/open-webui) reliable access to external information: an external web loader, a store for fetched sources, and research tools through OpenAPI or [MCP](#use-as-an-mcp-server).
 
 Open WebUI's own web loader often hands the model little or nothing: JSON and XML lose their structure, long content is cut in the middle, and failed requests arrive as empty text. This service returns structured data intact, splits long content into parts that stay valid, explains every failure, and lets the model search and read a source instead of loading all of it.
 
@@ -13,6 +13,7 @@ Open WebUI's own web loader often hands the model little or nothing: JSON and XM
 - **Tools** `read_source` and `find_in_source` for sources that are already fetched, including all files of a repository.
 - **Saving** with `save_source` in a knowledge base that belongs to the user (optional).
 - **Places** in Google Maps with `search_places` (off by default, [for private use only](#google-maps-private-use-only)).
+- **Made to be extended**: a new search source is one small Go interface, see [docs/extending.md](docs/extending.md). It appears in OpenAPI and MCP alike.
 - One static binary in one container. No database, no model calls, no telemetry.
 
 **Status:** early, but usable.
@@ -210,6 +211,31 @@ The service sends its own user agent, at most one request every two seconds and 
 
 The tool appears in the tool server of step 2, so there is no second connection to add. With Tool Search, also add `search_places` to the always loaded tools.
 
+## Use as an MCP server
+
+Available from version 0.4.0. Open WebUI does not need this; it uses the tools through OpenAPI. For other clients, the same image is an MCP server with the same tools, plus `fetch_url` to open addresses. `save_source` is not included, because it needs a user of Open WebUI.
+
+### On your computer
+
+The client starts the container itself. There is no port and no key. Most clients use this format:
+
+```json
+{
+  "mcpServers": {
+    "owui-research": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "ghcr.io/knoellp/owui-research:latest", "mcp"]
+    }
+  }
+}
+```
+
+Pass optional variables such as `RESEARCH_GITHUB_TOKEN` with `-e NAME` before the name of the image. Sources are kept until the client stops the container.
+
+### Over HTTP
+
+Set `RESEARCH_MCP_API_KEY` to a key of its own to enable `/mcp` in the running service (Streamable HTTP, without sessions). The client sends it as `Authorization: Bearer <key>`. The warning about the [port](#quick-start) applies here too.
+
 ## Configuration
 
 Environment variables only; `RESEARCH_LOADER_API_KEY` is the only required one. [`.env.example`](.env.example) lists all of them with their defaults. Invalid values stop the start with a message that names every affected variable.
@@ -235,6 +261,7 @@ Use tokens without access to anything private. The service refuses private repos
 | --- | --- |
 | `POST /crawl` | External web loader for Open WebUI, authenticated with `RESEARCH_LOADER_API_KEY` |
 | `GET /openapi.json`, `POST /tools/*` | Tool API, enabled by `RESEARCH_TOOLS_API_KEY` |
+| `/mcp` | [MCP server](#use-as-an-mcp-server), enabled by `RESEARCH_MCP_API_KEY` |
 | `GET /write/openapi.json`, `POST /write/tools/save_source` | Saving, enabled by `RESEARCH_OPENWEBUI_BASE_URL` and `RESEARCH_WRITE_SHARED_SECRET` |
 | `PUT /process` | External document loader for Open WebUI, enabled by `RESEARCH_DOCLING_URL` and `RESEARCH_PROCESS_API_KEY` |
 | `GET /health` | The process is alive |

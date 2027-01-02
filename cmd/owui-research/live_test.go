@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/knoellp/owui-research/internal/api"
 	"github.com/knoellp/owui-research/internal/config"
 )
 
@@ -30,7 +31,7 @@ func startLive(t *testing.T) *live {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := httptest.NewServer(h)
+	s := httptest.NewServer(api.New(h))
 	t.Cleanup(s.Close)
 	return &live{s}
 }

@@ -2,6 +2,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"log/slog"
@@ -29,6 +30,7 @@ type Options struct {
 	Loader  http.Handler // POST /crawl
 	Write   *Write       // nil if saving is disabled
 	Tools   *Tools       // nil disables the tool API
+	MCP     *MCP         // nil or an empty key disables /mcp
 	Process http.Handler // PUT /process, or nil
 	// Backends are optional services by name. If one is missing, the service
 	// is ready nevertheless.
@@ -46,8 +48,11 @@ func New(o Options) http.Handler {
 	if o.Loader != nil {
 		mux.Handle("POST /crawl", o.Loader)
 	}
-	if o.Tools != nil {
+	if o.Tools != nil && o.Tools.Key != "" {
 		o.Tools.register(mux)
+	}
+	if o.MCP != nil && o.MCP.Key != "" {
+		o.MCP.register(mux)
 	}
 	if o.Write != nil {
 		o.Write.register(mux)
@@ -140,4 +145,13 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(v) // the client is gone if this fails
+}
+
+// marshal encodes like writeJSON.
+func marshal(v any) ([]byte, error) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	err := enc.Encode(v)
+	return bytes.TrimSpace(b.Bytes()), err
 }

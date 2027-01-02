@@ -146,8 +146,21 @@ func (t *Tools) allow(w http.ResponseWriter, r *http.Request) bool {
 // serve always answers with HTTP 200, because Open WebUI turns an error
 // status into an exception without the explanation.
 func (t *Tools) serve(w http.ResponseWriter, r *http.Request, name string, tl tool) {
+	result, _ := t.run(r.Context(), name, func(ctx context.Context) (any, error) {
+		args, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRequestBytes))
+		if err != nil {
+			return nil, core.Invalid("the request body is too large or incomplete")
+		}
+		return tl.call(ctx, principal(r), args)
+	})
+	writeJSON(w, http.StatusOK, result)
+}
+
+// run calls a tool with a deadline and counts the call. An error becomes the
+// result.
+func (t *Tools) run(ctx context.Context, name string, call func(context.Context) (any, error)) (result any, failed bool) {
 	start := time.Now()
-	ctx, cancel := context.WithTimeout(r.Context(), t.Deadline)
+	ctx, cancel := context.WithTimeout(ctx, t.Deadline)
 	defer cancel()
 	outcome := "ok"
 	result, err := func() (result any, err error) {
@@ -157,19 +170,15 @@ func (t *Tools) serve(w http.ResponseWriter, r *http.Request, name string, tl to
 				result, err = nil, &core.Error{Code: core.CodeInternal, Message: "unexpected error"}
 			}
 		}()
-		args, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRequestBytes))
-		if err != nil {
-			return nil, core.Invalid("the request body is too large or incomplete")
-		}
-		return tl.call(ctx, principal(r), args)
+		return call(ctx)
 	}()
 	if err != nil {
 		e := core.AsError(err)
-		outcome, result = string(e.Code), errorEnvelope(e)
+		outcome, result, failed = string(e.Code), errorEnvelope(e), true
 	}
 	t.Metrics.Add("owui_research_tool_calls_total", "Tool calls.", 1, "tool", name, "outcome", outcome)
 	t.Metrics.Observe("owui_research_tool_duration_seconds", "Time to answer a tool call.", time.Since(start).Seconds())
-	writeJSON(w, http.StatusOK, result)
+	return result, failed
 }
 
 type toolError struct {

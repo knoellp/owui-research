@@ -16,6 +16,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/knoellp/owui-research/internal/api"
 	"github.com/knoellp/owui-research/internal/config"
 	"github.com/knoellp/owui-research/internal/engine"
@@ -46,22 +48,24 @@ const (
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	code := run(ctx, os.Args[1:], os.Environ(), os.Stdout, os.Stderr)
+	code := run(ctx, os.Args[1:], os.Environ(), os.Stdin, os.Stdout, os.Stderr)
 	stop()
 	os.Exit(code)
 }
 
-func run(ctx context.Context, args, environ []string, stdout, stderr io.Writer) int {
+func run(ctx context.Context, args, environ []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var err error
 	switch {
 	case len(args) == 0:
 		err = serve(ctx, environ, stdout)
+	case len(args) == 1 && args[0] == "mcp":
+		err = serveMCP(ctx, environ, stdin, stdout, stderr)
 	case len(args) == 1 && args[0] == "healthcheck":
 		err = healthcheck(ctx, environ)
 	case len(args) == 1 && args[0] == "version":
 		_, err = fmt.Fprintf(stdout, "owui-research %s (%s)\n", version, commit)
 	default:
-		_, _ = fmt.Fprintln(stderr, "usage: owui-research [healthcheck|version]")
+		_, _ = fmt.Fprintln(stderr, "usage: owui-research [mcp|healthcheck|version]")
 		return 2
 	}
 	if err != nil {
@@ -85,7 +89,7 @@ func serve(ctx context.Context, environ []string, stdout io.Writer) error {
 		log.ErrorContext(ctx, "cannot create the data directory", "error", err)
 	}
 
-	handler, st, err := build(cfg, log)
+	options, st, err := build(cfg, log)
 	if err != nil {
 		return err
 	}
@@ -97,7 +101,7 @@ func serve(ctx context.Context, environ []string, stdout io.Writer) error {
 		return err
 	}
 	srv := &http.Server{
-		Handler:           obs.Middleware(log, handler),
+		Handler:           obs.Middleware(log, api.New(options)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      cfg.RequestDeadline + 30*time.Second,
@@ -125,15 +129,42 @@ func serve(ctx context.Context, environ []string, stdout io.Writer) error {
 	return nil
 }
 
-// build wires the components.
-func build(cfg *config.Config, log *slog.Logger) (http.Handler, *store.Store, error) {
+// serveMCP serves one client on standard input and output until it disconnects.
+// Standard output belongs to the protocol, so the log goes to stderr.
+func serveMCP(ctx context.Context, environ []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	cfg, err := config.LoadLocal(environ)
+	if err != nil {
+		return fmt.Errorf("invalid configuration:\n%w", err)
+	}
+	log := obs.NewLogger(stderr, cfg.LogLevel, cfg.LogFormat)
+	for _, n := range cfg.Notices {
+		log.WarnContext(ctx, n)
+	}
+	options, st, err := build(cfg, log)
+	if err != nil {
+		return err
+	}
+	go sweep(ctx, st)
+	err = options.MCP.Server().Run(ctx, &mcp.IOTransport{Reader: io.NopCloser(stdin), Writer: nopCloser{stdout}})
+	if ctx.Err() != nil {
+		return nil // stopped by a signal
+	}
+	return err
+}
+
+type nopCloser struct{ io.Writer }
+
+func (nopCloser) Close() error { return nil }
+
+// build wires the components. The caller decides which of them to serve.
+func build(cfg *config.Config, log *slog.Logger) (api.Options, *store.Store, error) {
 	st, err := store.Open(store.Options{
 		Dir: cfg.DataDir, MaxBytes: cfg.StoreMaxBytes, MemoryBytes: cfg.CacheMemoryBytes,
 		TTL: cfg.TTLDefault, TTLPinned: cfg.TTLPinned, Log: log,
 	})
 	if err != nil {
 		if st == nil {
-			return nil, nil, err
+			return api.Options{}, nil, err
 		}
 		log.Error("cannot use the data directory; nothing will be stored", "error", err)
 	}
@@ -199,16 +230,15 @@ func build(cfg *config.Config, log *slog.Logger) (http.Handler, *store.Store, er
 		Budget: cfg.BudgetFetchChars, Concurrency: cfg.Concurrency, Deadline: cfg.RequestDeadline, Tools: cfg.ToolsAPIKey != "",
 		Metrics: metrics, FetchLog: &obs.FetchLog{Dir: filepath.Join(cfg.DataDir, "log"), Log: log}, Log: log,
 	}
-	var tools *api.Tools
-	if cfg.ToolsAPIKey != "" {
-		tools = &api.Tools{
-			Key: cfg.ToolsAPIKey, Sources: st, ReadLimits: reader.Limits{Default: cfg.BudgetReadChars, Max: cfg.BudgetReadMaxChars},
-			MaxMatches: cfg.FindMaxMatches, Science: searchers, Hub: []hub.Searcher{gitHub, gitLab, forgejo, huggingFace, dockerHub}, Repos: repos, Deadline: cfg.RequestDeadline, Metrics: metrics, Log: log,
-		}
+	tools := &api.Tools{
+		Key: cfg.ToolsAPIKey, Sources: st, ReadLimits: reader.Limits{Default: cfg.BudgetReadChars, Max: cfg.BudgetReadMaxChars},
+		MaxMatches: cfg.FindMaxMatches, Science: searchers, Hub: []hub.Searcher{gitHub, gitLab, forgejo, huggingFace, dockerHub}, Repos: repos, Deadline: cfg.RequestDeadline, Metrics: metrics, Log: log,
 	}
-	if tools != nil && cfg.GoogleMaps {
+	if cfg.GoogleMaps {
 		tools.Places = &places.Maps{Fetch: client} // without retries
 	}
+	mcpLoader := *loader
+	mcpLoader.Tools = true // the hints in a document may name the tools
 	var write *api.Write
 	if cfg.OpenWebUIBaseURL != nil && cfg.WriteSharedSecret != "" {
 		saver, err := save.New(save.Options{
@@ -220,9 +250,11 @@ func build(cfg *config.Config, log *slog.Logger) (http.Handler, *store.Store, er
 		}
 		write = &api.Write{Secret: cfg.WriteSharedSecret, Save: saver.Save, Deadline: cfg.RequestDeadline, Metrics: metrics, Log: log}
 	}
-	return api.New(api.Options{
-		Build: api.Build{Version: version, Commit: commit}, DataDir: cfg.DataDir, Log: log, Loader: loader, Tools: tools, Write: write, Process: process, Backends: backends, Metrics: metrics,
-	}), st, nil
+	return api.Options{
+		Build: api.Build{Version: version, Commit: commit}, DataDir: cfg.DataDir, Log: log, Loader: loader, Tools: tools,
+		MCP:   &api.MCP{Key: cfg.MCPAPIKey, Tools: tools, Loader: &mcpLoader, Version: version},
+		Write: write, Process: process, Backends: backends, Metrics: metrics,
+	}, st, nil
 }
 
 // hostRates are the documented limits of the APIs.

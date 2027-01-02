@@ -14,6 +14,7 @@ var Vars = []Var{
 	{Name: "RESEARCH_LISTEN_ADDR", Default: ":8080"},
 	{Name: "RESEARCH_LOADER_API_KEY", Secret: true},
 	{Name: "RESEARCH_TOOLS_API_KEY", Secret: true},
+	{Name: "RESEARCH_MCP_API_KEY", Secret: true},
 	{Name: "RESEARCH_DATA_DIR", Default: "/data"},
 	{Name: "RESEARCH_LOG_LEVEL", Default: "info"},
 	{Name: "RESEARCH_LOG_FORMAT", Default: "json"},

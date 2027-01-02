@@ -55,3 +55,15 @@ echo "ok: clean stop"
 if out="$(docker run --rm --network none owui-research:local 2>&1)"; then fail "started without a key"; fi
 grep -q 'RESEARCH_LOADER_API_KEY is required' <<<"$out" || fail "unclear message: $out"
 echo "ok: a missing key stops the start with a clear message"
+
+# An MCP client, line by line. The pause keeps the input open for the answers.
+out="$({
+  echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}'
+  echo '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+  echo '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
+  echo '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"fetch_url","arguments":{"url":"http://127.0.0.1/"}}}'
+  sleep 3
+} | docker run -i --rm --network none owui-research:local mcp 2>/dev/null)" || fail "the MCP server failed: $out"
+[ "$(grep -c '^{"jsonrpc"' <<<"$out")" = "$(wc -l <<<"$out")" ] || fail "something else than MCP on standard output: $out"
+grep -q '"name":"search_science"' <<<"$out" && grep -q 'ERROR blocked_target' <<<"$out" || fail "unexpected MCP answers: $out"
+echo "ok: MCP on standard input and output without a key"

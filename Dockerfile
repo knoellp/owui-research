@@ -21,6 +21,8 @@ FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c86
 COPY --from=build /out/owui-research /usr/local/bin/owui-research
 # A new named volume inherits this ownership.
 COPY --from=build --chown=65532:65532 /out/data /data
+# The MCP registry checks this name.
+LABEL io.modelcontextprotocol.server.name="io.github.knoellp/owui-research"
 USER 65532:65532
 VOLUME /data
 EXPOSE 8080
